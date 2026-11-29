@@ -1053,7 +1053,10 @@ async function loadPal(){
   try {
     const t = JSON.parse(tok || "null"); if (!t || !t.l || !t.k) return;
     const box = await fetch("../team/d/" + t.l + ".json?t=" + Date.now(), {cache: "no-store"}).then(r => r.json());
-    const m = await aesOpen(unhex(t.k), box); if (!m.ek) return;
+    const m = await aesOpen(unhex(t.k), box);
+    const bp = {}; (m.body && m.body.team || []).forEach(x => { if (x.base_plan && x.plan_month) bp[x.emp_id] = {base: +x.base_plan, month: x.plan_month, full: +x.plan || 0}; });
+    if (JSON.stringify(bp) !== JSON.stringify(S.basePlans || {})) { S.basePlans = bp; scheduleRender(); }
+    if (!m.ek) return;
     const f = await fetch("../team/d/sales.json?t=" + Date.now(), {cache: "no-store"}).then(r => r.json());
     const b = f.boxes && f.boxes[t.l]; if (!b) return;
     if (S.pal && S.pal.version === f.version) return;
@@ -1203,6 +1206,7 @@ function payrollRange(from, to){
     const sales = (r ? r.sales : 0) + adj, returns = (r ? r.returns : 0) - adj, shifts = r ? r.shifts : 0;
     const pl = planOf(from.slice(0,7));
     let ptd = 0; if (pl && (r || adj)) { const mp = num(pl.monthly?.[e.id]?.total); if (mp && from.slice(0,7) === to.slice(0,7) && from.endsWith("-01") && to === lastDay(from.slice(0,7))) ptd = mp; else for (const [ds, d] of Object.entries(pl.days||{})) if (ds >= from && ds <= to) ptd += num(d.emp?.[e.id]); }
+    { const bpl = basePlanOf(e.id, from.slice(0,7)); if (bpl && ptd) { const full = num(pl?.monthly?.[e.id]?.total) || bpl; if (full > bpl) ptd = ptd * bpl / full; } }
     if (e.active === "Не работает" && num(e.monthPlan) && e.end && from.slice(0,7) === String(e.end).slice(0,7) && (r || adj)) ptd = num(e.monthPlan); // уволенный: бонус только от плана на весь месяц
     let pct = num(e.percent), exec = null;
     if (ptd){ exec = sales / ptd * 100; pct = tierRate(pl, exec); }
@@ -1416,8 +1420,12 @@ function vStock(){
 }
 
 function monthPicker(act, val){ return `<input class="in" type="month" data-act="${act}" value="${val}" style="width:auto">`; }
+/* личный план продавца (первоначальный); план, добавленный от уволенных, — только заметка */
+function basePlanOf(id, k){ const b = S.basePlans && S.basePlans[id]; return b && b.month === k ? b.base : 0; }
+function addedPlanOf(id, k){ const b = S.basePlans && S.basePlans[id]; if (!b || b.month !== k) return 0; const p = planOf(k); const full = num(p && p.monthly && p.monthly[id] && p.monthly[id].total) || b.full; return Math.max(0, full - b.base); }
 function empMonthPlan(e, k){
   const id = e.id, p = planOf(k);
+  const bpl = basePlanOf(id, k); if (bpl) return bpl;
   const m = p && p.monthly && p.monthly[id] && num(p.monthly[id].total);
   if (m) return m;
   if (num(e.monthPlan)) return num(e.monthPlan);
@@ -1698,8 +1706,9 @@ function vReturns(from, to, pr){
 /* ========== план продаж ========== */
 const DOW_FULL = ["понедельник","вторник","среда","четверг","пятница","суббота","воскресенье"];
 const planOf = k => S.data.plans.find(x => x.id === k) || null;
-function tierRate(pl, pct){ const t = pl?.tiers || [[0,1.5],[80,2],[100,3],[120,4.5]]; let r = t[0][1]; for (const [th, rt] of t) if (pct >= th) r = rt; return r; }
-function tierCls(pl, pct){ const t = pl?.tiers || [[0,1.5],[80,2],[100,3],[120,4.5]]; const top = t[t.length-1][0]; return pct >= top ? "t3" : pct >= 100 ? "t2" : pct >= 80 ? "t1" : "t0"; }
+const BONUS_SCALE = [[0,0],[60,0.5],[70,1],[80,2],[100,3],[120,4]]; /* шкала с 11.11.2026 */
+function tierRate(pl, pct){ const t = BONUS_SCALE; let r = t[0][1]; for (const [th, rt] of t) if (pct >= th) r = rt; return r; }
+function tierCls(pl, pct){ const t = BONUS_SCALE; const top = t[t.length-1][0]; return pct >= top ? "t3" : pct >= 100 ? "t2" : pct >= 80 ? "t1" : "t0"; }
 function empPlanTo(pl, empId, toDs){ let s = 0; for (const [ds, d] of Object.entries(pl.days || {})) if (ds <= toDs) s += num(d.emp?.[empId]); return s; }
 function planTo(pl, toDs){ let s = 0; for (const [ds, d] of Object.entries(pl.days || {})) if (ds <= toDs) s += num(d.total); return s; }
 async function loadDaily(k){
@@ -1720,7 +1729,7 @@ function dayMessage(ds, d){
   const dt = new Date(ds+"T12:00:00"), wd = (dt.getDay()+6)%7;
   const emps = Object.entries(d.emp || {}).sort((a,b)=>b[1]-a[1]).map(([id,a]) => `• ${empName(id)} — ${money(a)}`).join("\n");
   const pl = planOf(ds.slice(0,7));
-  const t = (pl?.tiers || [[0,1.5],[80,2],[100,3],[120,4.5]]);
+  const t = BONUS_SCALE;
   const tiers = t.map(([th,r],i) => i===0 ? `до ${t[1][0]}% — ${String(r).replace(".",",")}%` : i===t.length-1 ? `от ${th}% — ${String(r).replace(".",",")}%` : `${th}–${t[i+1][0]-1}% — ${String(r).replace(".",",")}%`).join(" · ");
   return `📅 ${dt.getDate()} ${MONTHS_G[dt.getMonth()]}, ${DOW_FULL[wd]}${d.note?` — ${d.note}`:""}\nПлан дня: ${money(d.total)}\nБутик ${money(d.total - num(d.online))} · онлайн ${money(d.online)}\n\nЛичные планы на сегодня:\n${emps}\n\nПроцент от выполнения личного плана: ${tiers}\nВперёд, команда ACTUAL! 💪`;
 }
@@ -1759,9 +1768,9 @@ function vPlan(){
   </div>`;
   const people = `<div class="card mt"><h3>Личные планы продавцов</h3><div class="tbl"><table><thead><tr><th>Продавец</th><th class="n">План месяца</th><th class="n">План на ${repTo?fmtDate(repTo):"дату отчёта"}</th><th class="n">Факт (без возвратов)</th><th class="n">Выполнение</th><th class="n">Ставка</th><th class="n">Процент к выплате</th></tr></thead><tbody>
     ${Object.entries(pl.monthly).map(([id,m]) => { const x = pr.find(y=>y.e.id===id); const net = x ? x.sales : null;
-      return `<tr><td><b>${esc(empName(id))}</b>${num(m.online)?`<div class="muted small">в т.ч. онлайн ${shortMoney(m.online)}</div>`:""}</td><td class="n">${money(m.total)}</td><td class="n">${x?.planTo?money(x.planTo):"—"}</td><td class="n">${net!=null&&x.sales?money(net):"—"}</td><td class="n">${x?.exec!=null?`<span class="tier ${tierCls(pl,x.exec)}">${Math.round(x.exec)}%</span>`:"—"}</td><td class="n">${x?.exec!=null?x.pct+"%":"—"}</td><td class="n">${x?.exec!=null?money(x.pctPay):"—"}</td></tr>`; }).join("")}
+      return `<tr><td><b>${esc(empName(id))}</b>${num(m.online)?`<div class="muted small">в т.ч. онлайн ${shortMoney(m.online)}</div>`:""}</td><td class="n">${basePlanOf(id,k)?`${money(basePlanOf(id,k))}<div class="muted small">+ ${shortMoney(addedPlanOf(id,k))} от уволенных (заметка)</div>`:money(m.total)}</td><td class="n">${x?.planTo?money(x.planTo):"—"}</td><td class="n">${net!=null&&x.sales?money(net):"—"}</td><td class="n">${x?.exec!=null?`<span class="tier ${tierCls(pl,x.exec)}">${Math.round(x.exec)}%</span>`:"—"}</td><td class="n">${x?.exec!=null?x.pct+"%":"—"}</td><td class="n">${x?.exec!=null?money(x.pctPay):"—"}</td></tr>`; }).join("")}
   </tbody></table></div>
-  <div class="note">${repTo?`Факт по продавцам — из «Отчёта по сотрудникам» Paloma по ${fmtDate(repTo)}. `:"Факт по продавцам появится после загрузки «Отчёта по сотрудникам» в разделе «Команда». "}Ставка: ${(pl.tiers||[]).map(([th,r])=>`от ${th}% — ${r}%`).join(" · ")}. Считается от выполнения личного плана месяца, продажи за вычетом возвратов.</div></div>`;
+  <div class="note">${repTo?`Факт по продавцам — из «Отчёта по сотрудникам» Paloma по ${fmtDate(repTo)}. `:"Факт по продавцам появится после загрузки «Отчёта по сотрудникам» в разделе «Команда». "}Ставка: ${BONUS_SCALE.filter(x=>x[1]).map(([th,r])=>`от ${th}% — ${r}%`).join(" · ")}. Считается от выполнения личного плана месяца, продажи за вычетом возвратов.</div></div>`;
   const list = days.map(ds => { const d = pl.days[ds], dt = new Date(ds+"T12:00:00"), wd = (dt.getDay()+6)%7; const f = S.daily[ds]; const pc = f!=null && ds<=td ? f/d.total*100 : null;
     return `<div class="dayrow ${ds===td?"td":""}" data-act="day" data-d="${ds}"><div><b>${dt.getDate()} ${MONTHS_G[dt.getMonth()].slice(0,3)}</b><div class="muted small">${DOW[wd]}${d.note?" · "+esc(d.note):""}</div></div>
       <div><div class="chips">${Object.entries(d.emp||{}).sort((a,b)=>b[1]-a[1]).map(([id,a])=>`<span class="chip">${esc(empName(id))} ${Math.round(a/1000)}к</span>`).join("")}</div></div>
