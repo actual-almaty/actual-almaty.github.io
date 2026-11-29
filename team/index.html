@@ -326,6 +326,7 @@ function render(){
   if(b.me.role==="viewer"){ if(S.tab==="tasks") return renderTasks(); S.tab="stock"; return renderStock(); }
   if(S.tab==="stock") return renderStock();
   if(S.tab==="tasks") return renderTasks();
+  if(S.previewEmp && b.me.role==="admin") return renderMe();
   if(S.tab==="admin" && b.me.role==="admin") return renderAdmin();
   if(b.me.role==="admin") { S.tab="admin"; return renderAdmin(); }
   return renderMe();
@@ -404,11 +405,11 @@ function nyCard(emp){
 }
 function applySeason(){ var on=isNY(); document.body.classList.toggle("ny",on); var sn=document.getElementById("snow"); if(on&&!sn){sn=document.createElement("div");sn.id="snow";sn.className="snow";document.body.appendChild(sn);} if(!on&&sn) sn.remove(); }
 function renderMe(){
-  var b=S.boot, emp=b.emp, tiers=b.tiers, cur=ymNow();
+  var b=S.boot, emp=S.previewEmp||b.emp, tiers=b.tiers, cur=ymNow();
   var months=[cur, ymPrev(cur)];
   if(!S.month||months.indexOf(S.month)<0) S.month=cur;
   var st=monthStats(emp,S.month,tiers);
-  var h='<h1>'+esc(emp.name)+'</h1><div class="muted small">Личный кабинет · данные из Paloma</div>';
+  var h=(S.previewEmp?'<button class="chip" id="pvx" style="margin-top:14px">← Назад к команде</button><div class="small muted" style="margin-top:6px">Так кабинет видит сотрудник</div>':'')+'<h1>'+esc(emp.name)+'</h1><div class="muted small">Личный кабинет · данные из Paloma</div>';
   if(isNYGreet()) h+=nyCard(emp);
   h+=motiCard(emp, monthStats(emp,cur,tiers), tiers);
   h+='<div class="chips">'+months.map(function(m){return '<button class="chip '+(m===S.month?"on":"")+'" data-m="'+m+'">'+cap(monthName(m))+'</button>'}).join("")+'</div>';
@@ -427,6 +428,7 @@ function renderMe(){
   h+=daysBlock(st);
   $("#view").innerHTML=h;
   document.querySelectorAll(".chip[data-m]").forEach(function(c){c.onclick=function(){S.month=c.dataset.m;renderMe()}});
+  var px=$("#pvx"); if(px) px.onclick=function(){S.previewEmp=null;render();scrollTo(0,0)};
 }
 function cap(s){return s[0].toUpperCase()+s.slice(1)}
 function summaryCard(st, mname, store){
@@ -699,7 +701,7 @@ function renderAdmin(){
   h+='<div class="chips">'+months.map(function(m){return '<button class="chip '+(m===S.month?"on":"")+'" data-m="'+m+'">'+monthName(m)[0].toUpperCase()+monthName(m).slice(1)+'</button>'}).join("")+'</div>';
   var tot=0,totPlan=0,gr=0,rt=0;
   var rows=(b.team||[]).map(function(e){var s=monthStats(e,S.month,b.tiers);tot+=s.sales;totPlan+=s.fullPlan;gr+=s.gross;rt+=s.ret;return {e:e,s:s}});
-  if(S.adminEmp){ var x=rows.filter(function(r){return r.e.emp_id===S.adminEmp})[0]; if(x){ h='<button class="chip" id="bk" style="margin-top:14px">← Вся команда</button><h1>'+esc(x.e.name)+'</h1><div class="chips">'+months.map(function(m){return '<button class="chip '+(m===S.month?"on":"")+'" data-m="'+m+'">'+cap(monthName(m))+'</button>'}).join("")+'</div>'+summaryCard(x.s,monthName(S.month))+(x.s.plan?'<div class="card"><div class="row"><span class="kicker">Бонус сейчас</span><span><b>'+money(x.s.bonus)+'</b> <span class="tier t'+x.s.rate+'">'+x.s.rate+'%</span></span></div></div>':'')+daysBlock(x.s); $("#view").innerHTML=h; $("#bk").onclick=function(){S.adminEmp=null;renderAdmin();scrollTo(0,0)}; document.querySelectorAll(".chip[data-m]").forEach(function(c){c.onclick=function(){S.month=c.dataset.m;renderAdmin()}}); return; } S.adminEmp=null; }
+  if(S.adminEmp){ var x=rows.filter(function(r){return r.e.emp_id===S.adminEmp})[0]; if(x){ h='<button class="chip" id="bk" style="margin-top:14px">← Вся команда</button><h1>'+esc(x.e.name)+'</h1><div class="chips">'+months.map(function(m){return '<button class="chip '+(m===S.month?"on":"")+'" data-m="'+m+'">'+cap(monthName(m))+'</button>'}).join("")+'</div>'+'<button class="chip on" id="pv" style="margin:4px 0 2px">👁 Как видит сотрудник</button>'+summaryCard(x.s,monthName(S.month))+(x.s.plan?'<div class="card"><div class="row"><span class="kicker">Бонус сейчас</span><span><b>'+money(x.s.bonus)+'</b> <span class="tier t'+x.s.rate+'">'+x.s.rate+'%</span></span></div></div>':'')+daysBlock(x.s); $("#view").innerHTML=h; $("#bk").onclick=function(){S.adminEmp=null;renderAdmin();scrollTo(0,0)}; $("#pv").onclick=function(){S.previewEmp=x.e;render();scrollTo(0,0)}; document.querySelectorAll(".chip[data-m]").forEach(function(c){c.onclick=function(){S.month=c.dataset.m;renderAdmin()}}); return; } S.adminEmp=null; }
   h+=summaryCard({sales:tot,gross:gr,ret:rt,plan:totPlan,pct:totPlan?tot/totPlan*100:null,days:rows.length?[1]:[]}, monthName(S.month), true).replace('Итог за','Магазин, итог за').replace(/<div class="small" style="color:#9a9286[^<]*<\/div>/,'');
   h+='<div class="list">'+rows.map(function(x){var s=x.s;return '<div class="li" data-e="'+esc(x.e.emp_id)+'" style="cursor:pointer"><div><b>'+esc(x.e.name)+'</b><div class="small muted">'+(s.plan?"план "+short(s.plan)+(s.added?" + "+short(s.added)+" от уволенных":""):"без плана")+(s.ret?" · возвраты "+short(s.ret):"")+(s.last?" · до "+s.last.slice(8,10)+"."+s.last.slice(5,7):"")+'</div></div><div class="r"><b>'+money(s.sales)+'</b><div class="small">'+(s.plan?Math.round(s.pct)+'% <span class="tier t'+s.rate+'">'+s.rate+'%</span>':"")+' ›</div></div></div>'}).join("")+'</div><div class="small muted" style="margin:0 2px">Нажмите на сотрудника, чтобы увидеть его продажи по дням.</div>';
   h+='<h2>Загрузить продажи</h2><div class="card"><div style="font-size:14px;line-height:1.55">Paloma → «Отчёт по сотрудникам» → выгрузите в Excel <b>по дням</b> (или за один день) и выберите файл здесь. Повторная загрузка тех же дней заменит данные.</div><input type="file" id="xf" accept=".xlsx,.xls" class="hidden"><button class="btn gold" id="xb">Выбрать файл отчёта</button><div id="xr" class="small" style="margin-top:10px;line-height:1.5">'+(S.upMsg||"")+'</div></div>';
