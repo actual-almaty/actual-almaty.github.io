@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="apple-mobile-web-app-title" content="ACTUAL">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -163,6 +164,9 @@ input.in:focus,select.in:focus,textarea.in:focus{border-color:var(--sand)}
 .bdrow:first-of-type{border-top:0}.bdrow small{display:block;font-size:12px;color:#8a8175;margin-top:2px}
 .bdrow.neg b{color:#B4532A}.bdrow.sub b{font-weight:600}.bdrow.total{border-top:2px solid #141414;margin-top:4px}.bdrow.total b{font-size:20px}
 </style>
+<script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
+(function(){var V="20261129231747";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
 <div class="app">
