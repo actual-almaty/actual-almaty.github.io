@@ -119,6 +119,31 @@ nav.tabs svg{width:22px;height:22px}
 input.chip{font-family:inherit;color:var(--ink)}
 .li.hot{background:#FBE9E3;border-left:4px solid #C0392B}.li.hot div{color:#9E2A1E}
 @keyframes s{to{transform:rotate(360deg)}}
+/* ---- мотивация дня ---- */
+.moti{background:linear-gradient(135deg,#1b1915,#2a241b);color:#fff;border:0;position:relative;overflow:hidden}
+.moti:after{content:"";position:absolute;right:-30px;top:-30px;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,rgba(194,163,107,.35),transparent 70%)}
+.moti .kicker{color:var(--gold2)}
+.moti .kz{font-family:var(--serif);font-size:17px;line-height:1.45;margin:8px 0 6px}
+.moti .ru{font-size:13px;color:#cfc6b8;line-height:1.45}
+.moti .goal{margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.12);font-size:13px;line-height:1.5}
+.moti .goal b{color:var(--gold2)}
+/* ---- новогоднее оформление (1 декабря – 10 января) ---- */
+body.ny header{background:linear-gradient(180deg,#0f2a1f,#141414)}
+body.ny header:after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:8px;pointer-events:none;
+ background:radial-gradient(circle,#e8c46b 2.5px,transparent 3px) 0 0/22px 8px,radial-gradient(circle,#d9534f 2.5px,transparent 3px) 11px 0/22px 8px;animation:garl 1.6s steps(2) infinite}
+@keyframes garl{50%{filter:brightness(1.6) saturate(1.3)}}
+body.ny .logo:after{content:" ❄";font-size:14px;color:#cfe3ff}
+.snow{position:fixed;inset:0;pointer-events:none;z-index:30;
+ background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(2.5px 2.5px at 120px 80px,#fff,transparent),radial-gradient(1.5px 1.5px at 220px 150px,#fff,transparent),radial-gradient(2px 2px at 300px 40px,#fff,transparent),radial-gradient(1.5px 1.5px at 60px 200px,#fff,transparent);
+ background-size:340px 240px;opacity:.75;animation:snow 14s linear infinite;mix-blend-mode:screen}
+body.ny .snow{mix-blend-mode:normal;filter:drop-shadow(0 0 1px rgba(120,140,170,.7))}
+@keyframes snow{to{background-position:60px 240px,-40px 240px,30px 240px,-20px 240px,50px 240px}}
+@media (prefers-reduced-motion:reduce){.snow{animation:none}body.ny header:after{animation:none}}
+.nycard{background:linear-gradient(135deg,#0f2a1f,#1d3b2c);color:#fff;border:0;text-align:center}
+.nycard .t{font-family:var(--serif);font-size:24px;margin:6px 0}
+.nycard .kz{font-family:var(--serif);font-size:16px;line-height:1.5;margin:6px 0}
+.nycard .ru{font-size:13px;color:#cfe0d4;line-height:1.5}
+.nycard .sig{margin-top:10px;font-size:12px;color:#e8c46b;letter-spacing:.08em}
 </style>
 </head>
 <body>
@@ -289,6 +314,7 @@ function monthStats(emp, ym, tiers){
 
 /* ---------- render ---------- */
 function render(){
+  try{applySeason()}catch(e){}
   if(!S.token){ return renderLogin(); }
   var b=S.boot;
   app.innerHTML = '<header><div class="hb"><div class="logo">ACTUAL</div><div class="who" id="who"></div></div></header><div class="wrap" id="view"></div>'+tabsHtml();
@@ -333,12 +359,58 @@ function renderLogin(){
   };
 }
 
+/* ---------- мотивация на каждый день: лично, на казахском и русском ---------- */
+var MOTI=[
+["Әр клиент — жаңа мүмкіндік. Бүгін біреуге керемет образ жинап бер.","Әр клиент — жаңа мүмкіндік. Бүгін біреуге керемет образ жинап беріңіз.","Каждый клиент — новая возможность. Собери сегодня кому-то классный образ.","Каждый клиент — новая возможность. Соберите сегодня кому-то классный образ."],
+["Клиентке бір зат емес, толық образ ұсын: курткаға шарф, шалбарға белдік.","Клиентке бір зат емес, толық образ ұсыныңыз: курткаға шарф, шалбарға белдік.","Предлагай не вещь, а образ: к куртке шарф, к брюкам ремень.","Предлагайте не вещь, а образ: к куртке шарф, к брюкам ремень."],
+["Күлкі мен шын ықылас — ең күшті сату құралы.","Күлкі мен шын ықылас — ең күшті сату құралы.","Улыбка и искренний интерес — самый сильный инструмент продаж.","Улыбка и искренний интерес — самый сильный инструмент продаж."],
+["Бүгін бір клиентті Instagram-ға жазылдыр — ол ертең қайта келеді.","Бүгін бір клиентті Instagram-ға жаздырыңыз — ол ертең қайта келеді.","Подпиши сегодня одного клиента на Instagram — завтра он вернётся.","Подпишите сегодня одного клиента на Instagram — завтра он вернётся."],
+["Киіп көруге шақыр: киіп көрген адам үш есе жиі сатып алады.","Киіп көруге шақырыңыз: киіп көрген адам үш есе жиі сатып алады.","Зови примерить: кто примерил, покупает в разы чаще.","Приглашайте на примерку: кто примерил, покупает в разы чаще."],
+["Сен — ACTUAL-дың жүзісің. Клиент бутиктен жақсы көңілмен шықсын.","Сіз — ACTUAL-дың жүзісіз. Клиент бутиктен жақсы көңілмен шықсын.","Ты — лицо ACTUAL. Пусть клиент уходит с хорошим настроением.","Вы — лицо ACTUAL. Пусть клиент уходит с хорошим настроением."],
+["Кешегі нәтиже — бүгінгі бастау. Бүгін одан да жақсы жаса.","Кешегі нәтиже — бүгінгі бастау. Бүгін одан да жақсы жасаңыз.","Вчерашний результат — сегодняшний старт. Сделай сегодня ещё лучше.","Вчерашний результат — сегодняшний старт. Сделайте сегодня ещё лучше."],
+["Жаңа келген тауарды бірінші болып біл — клиентке сенімді айтасың.","Жаңа келген тауарды бірінші болып біліңіз — клиентке сенімді айтасыз.","Знай новинки первым — будешь уверенно рассказывать клиенту.","Знайте новинки первым — будете уверенно рассказывать клиенту."],
+["Бос уақытта витринаны жөнде, фото түсір, сторис жібер — бәрі сатылымға әсер етеді.","Бос уақытта витринаны жөндеңіз, фото түсіріңіз — бәрі сатылымға әсер етеді.","В тихие часы поправь витрину, сними фото — всё работает на продажи.","В тихие часы поправьте витрину, снимите фото — всё работает на продажи."],
+["Клиент «ойланамын» десе — оған өлшемін сақтап, хабарласатыныңды айт.","Клиент «ойланамын» десе — өлшемін сақтап, хабарласатыныңызды айтыңыз.","Клиент «подумаю»? Запиши размер и пообещай написать, когда будет акция.","Клиент «подумаю»? Запишите размер и пообещайте написать, когда будет акция."],
+["Жоспар — бұл сенің табысың. Әр сатылым бонусыңды өсіреді.","Жоспар — бұл Сіздің табысыңыз. Әр сатылым бонусыңызды өсіреді.","План — это твой доход. Каждая продажа увеличивает бонус.","План — это Ваш доход. Каждая продажа увеличивает бонус."],
+["Тұрақты клиенттерді есте сақта: атын атап амандас.","Тұрақты клиенттерді есте сақтаңыз: атын атап амандасыңыз.","Запоминай постоянных клиентов: здоровайся по имени.","Запоминайте постоянных клиентов: здоровайтесь по имени."],
+["Күшті сатушы көп сөйлемейді — көп тыңдайды.","Күшті сатушы көп сөйлемейді — көп тыңдайды.","Сильный продавец не говорит много — он много слушает.","Сильный продавец не говорит много — он много слушает."],
+["Бүгін өзіңе мақсат қой: бір чекте кемінде екі зат.","Бүгін өзіңізге мақсат қойыңыз: бір чекте кемінде екі зат.","Поставь себе цель на сегодня: минимум две вещи в чеке.","Поставьте себе цель на сегодня: минимум две вещи в чеке."]
+];
+function almatyNow(){return new Date(Date.now()+5*3600e3)}
+function dayIndex(){var d=almatyNow();return Math.floor(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())/864e5)}
+function hashStr(t){var h=0;for(var i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return Math.abs(h)}
+function motiCard(emp, st, tiers){
+  var formal=!!emp.formal, first=String(emp.name||"").split(" ")[0];
+  var m=MOTI[(dayIndex()+hashStr(emp.emp_id||first))%MOTI.length];
+  var kz=formal?m[1]:m[0], ru=formal?m[3]:m[2];
+  var goal="";
+  if(st&&st.plan){
+    var d=almatyNow(), last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate(), left=Math.max(1,last-d.getUTCDate()+1);
+    var next=null; (tiers||[]).forEach(function(t){ if(next===null && t[0]>st.pct) next=t; });
+    if(!next){ goal=formal?'<b>'+Math.round(st.pct)+'%</b> — жоспар асыра орындалды, ең жоғары бонус Сіздікі! Осы қарқынды ұстаңыз.<br><span style="color:#cfc6b8">План перевыполнен — максимальный бонус ваш! Держите темп.</span>':'<b>'+Math.round(st.pct)+'%</b> — жоспар асыра орындалды, ең жоғары бонус сенікі! Осы қарқынды ұста.<br><span style="color:#cfc6b8">План перевыполнен — максимальный бонус твой! Держи темп.</span>'; }
+    else { var need=st.plan*next[0]/100-st.sales, per=need/left;
+      goal=(formal?next[0]+'%-ға ('+next[1]+'% бонус) жету үшін тағы <b>'+money(need)+'</b>, күніне шамамен '+short(per)+'.':next[0]+'%-ға ('+next[1]+'% бонус) жету үшін тағы <b>'+money(need)+'</b>, күніне шамамен '+short(per)+'.')+'<br><span style="color:#cfc6b8">До '+next[0]+'% (бонус '+next[1]+'%) осталось '+money(need)+' — примерно '+short(per)+' в день.</span>'; }
+  }
+  return '<div class="card moti"><div class="kicker">Күннің ойы · '+esc(first)+'</div><div class="kz">'+kz+'</div><div class="ru">'+ru+'</div>'+(goal?'<div class="goal">'+goal+'</div>':'')+'</div>';
+}
+/* ---------- Новый год ---------- */
+function isNY(){var d=almatyNow(),m=d.getUTCMonth()+1,dd=d.getUTCDate();return m===12||(m===1&&dd<=10)}
+function isNYGreet(){var d=almatyNow(),m=d.getUTCMonth()+1,dd=d.getUTCDate();return (m===12&&dd>=25)||(m===1&&dd<=3)}
+function nyCard(emp){
+  var formal=!!emp.formal, first=String(emp.name||"").split(" ")[0], y=almatyNow().getUTCMonth()===11?almatyNow().getUTCFullYear()+1:almatyNow().getUTCFullYear();
+  var kz=formal?'Жаңа жылыңыз құтты болсын, '+esc(first)+'! '+(y-1)+' жылғы еңбегіңізге рахмет. '+y+' — жаңа рекордтар жылы болсын!':'Жаңа жылың құтты болсын, '+esc(first)+'! '+(y-1)+' жылғы еңбегіңе рахмет. '+y+' — жаңа рекордтар жылы болсын!';
+  var ru=formal?'С Новым годом, '+esc(first)+'! Спасибо за Вашу работу в '+(y-1)+'-м. Пусть '+y+'-й станет годом новых рекордов!':'С Новым годом, '+esc(first)+'! Спасибо за работу в '+(y-1)+'-м. Пусть '+y+'-й станет годом новых рекордов!';
+  return '<div class="card nycard"><div style="font-size:30px">🎄</div><div class="t">'+y+'</div><div class="kz">'+kz+'</div><div class="ru">'+ru+'</div><div class="sig">ACTUAL · Жанерке</div></div>';
+}
+function applySeason(){ var on=isNY(); document.body.classList.toggle("ny",on); var sn=document.getElementById("snow"); if(on&&!sn){sn=document.createElement("div");sn.id="snow";sn.className="snow";document.body.appendChild(sn);} if(!on&&sn) sn.remove(); }
 function renderMe(){
   var b=S.boot, emp=b.emp, tiers=b.tiers, cur=ymNow();
   var months=[cur, ymPrev(cur)];
   if(!S.month||months.indexOf(S.month)<0) S.month=cur;
   var st=monthStats(emp,S.month,tiers);
   var h='<h1>'+esc(emp.name)+'</h1><div class="muted small">Личный кабинет · данные из Paloma</div>';
+  if(isNYGreet()) h+=nyCard(emp);
+  h+=motiCard(emp, monthStats(emp,cur,tiers), tiers);
   h+='<div class="chips">'+months.map(function(m){return '<button class="chip '+(m===S.month?"on":"")+'" data-m="'+m+'">'+cap(monthName(m))+'</button>'}).join("")+'</div>';
   h+=summaryCard(st, monthName(S.month));
   if(st.plan){
