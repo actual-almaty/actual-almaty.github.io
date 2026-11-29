@@ -168,6 +168,19 @@ async function writeTeamSales(call, today) {
     offset = sec.next_offset;
   }
   rows.sort((a, b) => a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : a[0] < b[0] ? -1 : 1);
+  // Закуп товара (поступления в Paloma, проведённые) по месяцам — для отчёта руководителя
+  const purchases = {};
+  try {
+    for (const m0 of [from.slice(0, 7), today.slice(0, 7)]) {
+      if (purchases[m0]) continue;
+      const last = new Date(Date.UTC(+m0.slice(0, 4), +m0.slice(5, 7), 0)).toISOString().slice(0, 10);
+      const r = await call('list_documents', { document_type: 'd_receipt', date_from: m0 + '-01', date_to: last, conducted: 1, limit: 100 });
+      if (r.success === false || !Array.isArray(r.documents)) throw new Error(r.message || r.reason || 'нет документов');
+      const by = {}; let total = 0;
+      for (const d of r.documents) { const a = Number(d.amount || 0); total += a; const n = d.client?.name || 'Без поставщика'; by[n] = (by[n] || 0) + a; }
+      purchases[m0] = { total: Math.round(total), count: r.documents.length, limited: !!r.limited, bySupplier: by };
+    }
+  } catch (e) { console.error('Закуп не получен:', e.message); }
   const version = new Date().toISOString();
   const boxes = {};
   for (const [login, k] of Object.entries(keys)) {
@@ -177,11 +190,11 @@ async function writeTeamSales(call, today) {
     const ecdh = crypto.createECDH('prime256v1'); ecdh.generateKeys();
     const key = crypto.createHash('sha256').update(ecdh.computeSecret(Buffer.from(k.pub, 'base64'))).digest();
     const iv = crypto.randomBytes(12); const c = crypto.createCipheriv('aes-256-gcm', key, iv);
-    const ct = Buffer.concat([c.update(JSON.stringify({ from, to: today, version, rows: mine }), 'utf8'), c.final(), c.getAuthTag()]);
+    const ct = Buffer.concat([c.update(JSON.stringify(k.role === 'admin' ? { from, to: today, version, rows: mine, purchases } : { from, to: today, version, rows: mine }), 'utf8'), c.final(), c.getAuthTag()]);
     boxes[login] = { epk: ecdh.getPublicKey().toString('base64'), iv: iv.toString('base64'), ct: ct.toString('base64') };
   }
   fs.writeFileSync('team/d/sales.json', JSON.stringify({ version, from, to: today, boxes }));
-  console.log('Продажи сотрудников из Paloma:', rows.length, 'строк, с', from, 'по', today);
+  console.log('Продажи сотрудников из Paloma:', rows.length, 'строк, с', from, 'по', today, '| закуп:', Object.entries(purchases).map(([m, v]) => m + ' ' + v.total + ' (' + v.count + ' док.)').join(', ') || 'нет');
 }
 
 // Остатки для кабинета сотрудников: шифруются публичным ключом, открыть могут только сотрудники
