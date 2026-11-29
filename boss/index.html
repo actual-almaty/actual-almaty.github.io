@@ -163,9 +163,32 @@ input.in:focus,select.in:focus,textarea.in:focus{border-color:var(--sand)}
 .bdrow{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-top:1px solid var(--line,#E6E0D6)}
 .bdrow:first-of-type{border-top:0}.bdrow small{display:block;font-size:12px;color:#8a8175;margin-top:2px}
 .bdrow.neg b{color:#B4532A}.bdrow.sub b{font-weight:600}.bdrow.total{border-top:2px solid #141414;margin-top:4px}.bdrow.total b{font-size:20px}
+/* ---- руководитель: мысль дня, праздник, Новый год ---- */
+.boss-moti{background:linear-gradient(135deg,#141414,#2f2617);color:#fff;border:0;position:relative;overflow:hidden;margin-bottom:16px}
+.boss-moti:after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:radial-gradient(circle,rgba(194,163,107,.35),transparent 70%)}
+.boss-moti .lbl{color:#C2A36B;font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:600}
+.boss-moti .kz{font-family:var(--serif);font-size:22px;line-height:1.35;margin:8px 0 6px}
+.boss-moti .ru{font-size:13.5px;color:#d8cfbf;line-height:1.5}
+.boss-moti .goal{margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.12);font-size:14px;line-height:1.6;display:flex;gap:18px;flex-wrap:wrap}
+.boss-moti .goal b{color:#E8C46B;font-size:18px;font-family:var(--serif)}
+.boss-moti .bar2{height:8px;border-radius:8px;background:#3a352c;margin-top:10px;overflow:hidden}.boss-moti .bar2 i{display:block;height:100%;background:linear-gradient(90deg,#8c7550,#E8C46B)}
+.boss-ny{background:linear-gradient(135deg,#0f2a1f,#1d3b2c);color:#fff;border:0;text-align:center;margin-bottom:16px}
+.boss-ny .t{font-family:var(--serif);font-size:30px;margin:4px 0}.boss-ny .kz{font-family:var(--serif);font-size:18px;line-height:1.5}.boss-ny .ru{font-size:13.5px;color:#cfe0d4;line-height:1.5;margin-top:4px}
+.boss-pay{background:linear-gradient(135deg,#141414,#2d2416);color:#fff;border:0;margin-bottom:16px}
+.boss-pay .row2{display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid rgba(255,255,255,.1);font-size:14px}
+body.ny .side{background:linear-gradient(180deg,#0f2a1f,#141414 40%)}
+body.ny .side .brand:after,body.ny .mhead .brand:after{content:" ❄";font-size:16px;color:#cfe3ff;letter-spacing:0}
+body.ny main:before{content:"";display:block;height:8px;margin:-30px -36px 22px;background:radial-gradient(circle,#e8c46b 2.5px,transparent 3px) 0 0/22px 8px,radial-gradient(circle,#d9534f 2.5px,transparent 3px) 11px 0/22px 8px;animation:garl 1.6s steps(2) infinite}
+@keyframes garl{50%{filter:brightness(1.6) saturate(1.3)}}
+.snow{position:fixed;inset:0;pointer-events:none;z-index:30;background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(2.5px 2.5px at 120px 80px,#fff,transparent),radial-gradient(1.5px 1.5px at 220px 150px,#fff,transparent),radial-gradient(2px 2px at 300px 40px,#fff,transparent),radial-gradient(1.5px 1.5px at 60px 200px,#fff,transparent);background-size:340px 240px;opacity:.8;animation:snow 14s linear infinite;filter:drop-shadow(0 0 1px rgba(120,140,170,.7))}
+@keyframes snow{to{background-position:60px 240px,-40px 240px,30px 240px,-20px 240px,50px 240px}}
+.fx{position:fixed;inset:0;pointer-events:none;z-index:200;overflow:hidden}.fx .em{position:absolute;bottom:-40px;font-size:28px;animation:emup 3.2s ease-out forwards}
+@keyframes emup{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translateY(-75vh) scale(1.15) rotate(15deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.snow,.fx{display:none}body.ny main:before{animation:none}}
+@media (max-width:820px){body.ny main:before{margin:-16px -16px 16px}}
 </style>
 <script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
-(function(){var V="20261129231747";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+(function(){var V="20261129232259";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
 setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
@@ -1055,9 +1078,10 @@ function palApply(list){
 }
 async function loadPal(){
   try {
-    const t = JSON.parse(tok || "null"); if (!t || !t.l || !t.k) return;
+    let t = null; try { t = JSON.parse(localStorage.getItem("boss_tok") || "null"); if (typeof t === "string") t = JSON.parse(t); } catch(e) {} if (!t || !t.l || !t.k) return;
     const box = await fetch("../team/d/" + t.l + ".json?t=" + Date.now(), {cache: "no-store"}).then(r => r.json());
     const m = await aesOpen(unhex(t.k), box);
+    if (m.body && m.body.me) S.me = m.body.me;
     const bp = {}; (m.body && m.body.team || []).forEach(x => { if (x.base_plan && x.plan_month) bp[x.emp_id] = {base: +x.base_plan, month: x.plan_month, full: +x.plan || 0}; });
     if (JSON.stringify(bp) !== JSON.stringify(S.basePlans || {})) { S.basePlans = bp; scheduleRender(); }
     if (!m.ek) return;
@@ -1228,6 +1252,7 @@ function navHTML(){
   return VIEWS.map(([k,l]) => `<a href="#${k}" class="${S.view===k?"on":""}">${ICONS[k]}<span>${l}</span></a>`).join("") + TASKS_LINK;
 }
 function render(){
+  try{ bossSeason(); }catch(e){}
   $("#nav").innerHTML = navHTML();
   $("#tabbar").innerHTML = VIEWS.map(([k,l]) => `<a href="#${k}" class="${S.view===k?"on":""}">${ICONS[k]}<span>${l}</span></a>`).join("") + TASKS_LINK;
   const fr = S.fresh ? "обновлено " + new Date(S.fresh).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}) : "";
@@ -1242,7 +1267,7 @@ function render(){
 function header(title, extra){
   const hr = new Date().getHours();
   const hi = hr < 12 ? "Доброе утро" : hr < 18 ? "Добрый день" : "Добрый вечер";
-  return `<div class="top"><div><div class="hello">${hi}, Жанерке</div><h1>${title}</h1></div><div class="toolbar">${extra||""}</div></div>`;
+  return `<div class="top"><div><div class="hello">${hi}, ${esc((S.me&&S.me.name)||"Жанерке")}</div><h1>${title}</h1></div><div class="toolbar">${extra||""}</div></div>`;
 }
 function periodSeg(){ return `<div class="seg">${PERIODS.map(([k,l])=>`<button data-act="period" data-p="${k}" class="${S.period===k?"on":""}">${l}</button>`).join("")}</div>`; }
 const sk = (w) => `<span class="skel">${"0".repeat(w||8)}</span>`;
@@ -1268,6 +1293,57 @@ function trendSVG(){
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Выручка за 14 дней">${bars}</svg>`;
 }
 
+/* ---------- руководитель: мысль дня, прогресс магазина, праздник, Новый год ---------- */
+const BOSS_MOTI=[
+["Бизнес — бұл марафон. Бүгінгі кішкентай қадам ертеңгі үлкен нәтиже.","Бизнес — это марафон. Маленький шаг сегодня — большой результат завтра."],
+["Команда — басшының айнасы. Бүгін біреуін мақтап қойыңыз.","Команда — зеркало руководителя. Похвалите сегодня кого-то из команды."],
+["Сандар өтірік айтпайды: бүгін бір көрсеткішті жақсартуға уақыт бөліңіз.","Цифры не врут: выделите время улучшить сегодня один показатель."],
+["Клиент сізді тауар үшін емес, сезім үшін таңдайды.","Клиент выбирает вас не за вещь, а за ощущение."],
+["Ең жақсы жарнама — қайта келген клиент.","Лучшая реклама — вернувшийся клиент."],
+["Базардағы кішкентай нүктеден Riviera-ға дейін — бұл жол әлі жалғасады.","От маленькой точки на базаре до Riviera — и этот путь продолжается."],
+["Шешім қабылдау — басшының ең маңызды жұмысы. Бүгін бір кейінге қалған шешімді қабылдаңыз.","Решения — главная работа руководителя. Примите сегодня одно отложенное решение."],
+["Демалу да — жұмыстың бөлігі. Күшті басшы — демалған басшы.","Отдых — тоже часть работы. Сильный руководитель — отдохнувший руководитель."],
+["Жаңа идея ма? Оны бүгін кішкентай түрде сынап көріңіз.","Новая идея? Попробуйте её сегодня в малом масштабе."],
+["Ұсақ-түйек маңызды: витрина, иіс, музыка — бәрі сатады.","Мелочи важны: витрина, запах, музыка — всё продаёт."],
+["Мықты сатушыларды ұстап қалу — жаңасын іздегеннен арзан.","Удержать сильного продавца дешевле, чем искать нового."],
+["Бүгін бір тұрақты клиентке рахмет хат жазыңыз.","Напишите сегодня благодарность одному постоянному клиенту."]
+];
+function bAlmaty(){return new Date(Date.now()+5*3600e3)}
+function bDayIdx(){const d=bAlmaty();return Math.floor(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())/864e5)}
+function bMonthFact(){ const k=monthKey(today()); if(!S.pal||!S.pal.rows) return null; return S.pal.rows.filter(r=>r[1].startsWith(k)).reduce((a,r)=>a+(+r[2]||0),0); }
+function bossName(){ return (S.me&&S.me.name)||"Жанерке"; }
+function bossMoti(){
+  const m=BOSS_MOTI[(bDayIdx()+(bossName()==="Жанерке"?0:5))%BOSS_MOTI.length];
+  const k=monthKey(today()), goal=num(curGoals(k).monthRevenue)||num(planOf(k)?.total), fact=bMonthFact();
+  let g="";
+  if(goal&&fact!=null){ const d=bAlmaty(), last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate(), left=Math.max(1,last-d.getUTCDate()+1), p=fact/goal*100, need=Math.max(0,goal-fact);
+    g=`<div class="goal"><div>Ай фактісі · факт месяца<br><b>${shortMoney(fact)}</b></div><div>Жоспар · план<br><b>${shortMoney(goal)}</b></div><div>Орындалды · выполнено<br><b>${p.toFixed(1)}%</b></div><div>${need?`Күніне керек · нужно в день<br><b>${shortMoney(need/left)}</b>`:`Жоспар орындалды!<br><b>🎉 План выполнен</b>`}</div></div><div class="bar2"><i style="width:${Math.min(100,p)}%"></i></div>`; }
+  return `<div class="card boss-moti"><div class="lbl">Күннің ойы · ${esc(bossName())}</div><div class="kz">${m[0]}</div><div class="ru">${m[1]}</div>${g}<div class="muted" style="font-size:11.5px;margin-top:8px;color:#9a9286">Факт — чеки Paloma по продавцам (без Kaspi), обновляется каждые 15 минут.</div></div>`;
+}
+function bIsNY(){const d=bAlmaty(),m=d.getUTCMonth()+1,dd=d.getUTCDate();return m===12||(m===1&&dd<=10)}
+function bIsNYGreet(){const d=bAlmaty(),m=d.getUTCMonth()+1,dd=d.getUTCDate();return (m===12&&dd>=25)||(m===1&&dd<=3)}
+function bossNY(){ if(!bIsNYGreet()) return ""; const d=bAlmaty(), y=d.getUTCMonth()===11?d.getUTCFullYear()+1:d.getUTCFullYear(), n=esc(bossName());
+  return `<div class="card boss-ny"><div style="font-size:34px">🎄✨</div><div class="t">${y}</div><div class="kz">Жаңа жылыңыз құтты болсын, ${n}! ${y-1} — үлкен өсу жылы болды. ${y} — ACTUAL үшін жаңа рекордтар мен жаңа биіктер жылы болсын!</div><div class="ru">С Новым годом, ${n}! ${y-1}-й был годом большого роста. Пусть ${y}-й станет для ACTUAL годом новых рекордов и новых высот!</div></div>`; }
+function bossPayday(){
+  const d=bAlmaty(), dd=d.getUTCDate(), hh=d.getUTCHours(), last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();
+  let k=null; if(dd===last&&hh>=22) k=monthKey(today()); else if(dd<=3){ const pm=new Date(d.getUTCFullYear(),d.getUTCMonth()-1,15); k=monthKey(pm); }
+  if(!k||!S.pal||!S.pal.rows) return "";
+  const rows=S.pal.rows.filter(r=>r[1].startsWith(k)); if(!rows.length) return "";
+  const by={}; rows.forEach(r=>{by[r[0]]=(by[r[0]]||0)+(+r[2]||0)}); const tot=Object.values(by).reduce((a,b)=>a+b,0);
+  const goal=num(curGoals(k).monthRevenue)||num(planOf(k)?.total); const best=Object.entries(by).sort((a,b)=>b[1]-a[1])[0];
+  return `<div class="card boss-pay"><div class="lbl" style="color:#C2A36B;font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:600">Ай қорытындысы · итоги месяца</div><div style="font-family:var(--serif);font-size:26px;margin:6px 0">🎉 Жарайсыз, ${esc(bossName())}!</div>
+   <div class="row2"><span>Сатылым · продажи (чеки)</span><b>${money(tot)}</b></div>${goal?`<div class="row2"><span>Жоспар · план</span><b>${(tot/goal*100).toFixed(1)}%</b></div>`:""}${best?`<div class="row2"><span>Айдың үздігі · лучший продавец</span><b>${esc(empName(best[0]))} · ${shortMoney(best[1])}</b></div>`:""}
+   <div style="font-family:var(--serif);font-size:17px;line-height:1.5;margin-top:10px">Тағы бір ай артта қалды — команда мен бизнес өсіп келеді. Рахмет еңбегіңізге!</div><div style="font-size:13px;color:#cfc6b8;margin-top:4px">Ещё один месяц позади — команда и бизнес растут. Спасибо за ваш труд! Зарплатную ведомость смотрите в разделе «Команда».</div></div>`;
+}
+function bFxEmoji(list,n){ const box=document.createElement("div"); box.className="fx"; document.body.appendChild(box); for(let i=0;i<n;i++){ const e=document.createElement("span"); e.className="em"; e.textContent=list[i%list.length]; e.style.left=(5+Math.random()*90)+"%"; e.style.animationDelay=(Math.random()*1.4)+"s"; box.appendChild(e);} setTimeout(()=>box.remove(),5200); }
+function bFxConfetti(power){ const c=document.createElement("canvas"); c.className="fx"; document.body.appendChild(c); const w=c.width=innerWidth,h=c.height=innerHeight,x=c.getContext("2d"); const cols=["#C2A36B","#E8C46B","#141414","#d9534f","#2F6B4F","#fff3d6"]; const P=[]; for(let i=0;i<power;i++) P.push({x:w/2+(Math.random()-.5)*w*.4,y:h*.35,vx:(Math.random()-.5)*16,vy:-Math.random()*15-4,r:4+Math.random()*5,c:cols[i%cols.length],a:Math.random()*6,va:(Math.random()-.5)*.3}); const t0=Date.now(); (function fr(){const dt=Date.now()-t0; x.clearRect(0,0,w,h); P.forEach(p=>{p.vy+=.35;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.a+=p.va;x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.c;x.globalAlpha=Math.max(0,1-dt/4200);x.fillRect(-p.r,-p.r/2,p.r*2,p.r);x.restore()}); if(dt<4200) requestAnimationFrame(fr); else c.remove();})(); }
+function bossCelebrate(){
+  const k=monthKey(today()), goal=num(curGoals(k).monthRevenue)||num(planOf(k)?.total), fact=bMonthFact(); if(!goal||fact==null) return;
+  const p=fact/goal*100, lvl=p>=120?3:p>=100?2:p>=80?1:0, key="bfx_"+k+"_"+lvl+(bossPayday()?"_pay":"");
+  if(!lvl&&!bossPayday()) return; try{ if(sessionStorage.getItem(key)) return; sessionStorage.setItem(key,"1"); }catch(e){}
+  setTimeout(()=>{ if(bossPayday()){bFxConfetti(260);bFxEmoji(["🎉","💰","🏆"],14);} else if(lvl===1) bFxEmoji(["💪","🔥","📈"],12); else if(lvl===2){bFxConfetti(160);bFxEmoji(["🎉","🥳"],10);} else {bFxConfetti(260);setTimeout(()=>bFxConfetti(160),900);bFxEmoji(["🏆","👑","🔥"],14);} },500);
+}
+function bossSeason(){ const on=bIsNY(); document.body.classList.toggle("ny",on); let sn=document.getElementById("snow"); if(on&&!sn){sn=document.createElement("div");sn.id="snow";sn.className="snow";document.body.appendChild(sn);} if(!on&&sn) sn.remove(); }
 function vHome(){
   const r = periodRange(S.period);
   const inT = r.to === iso(today()); const rev = netOf("gp", inT), revP = wOrZero("gpPrev"), gp0 = wOrZero("gp"); const gp = rev && rev.partial ? (rev.profit != null && num(gp0?.salesum) > 0 ? gp0 : null) : gp0;
@@ -1288,7 +1364,8 @@ function vHome(){
   const net = mGp != null ? mGp - exp - (hasPayrollExp ? 0 : pr) : null;
   const openTasks = S.data.tasks.filter(x => x.done !== "Да").sort((a,b)=>(a.due||"9").localeCompare(b.due||"9")).slice(0,5);
   const lowCount = lowStock().length;
-  return header("Обзор", periodSeg()) + noMcp() + errBox(["rev","mRev","cash"]) + `
+  setTimeout(bossCelebrate,0);
+  return header("Обзор", periodSeg()) + bossPayday() + bossNY() + bossMoti() + noMcp() + errBox(["rev","mRev","cash"]) + `
   <div class="grid k4">
     ${kpi("Выручка " + r.label, rev ? shortMoney(rev.salesum) : sk(), rev ? `${deltaHTML(rev.salesum, revP?.salesum)} <span class="muted">${r.cmp}</span>${rev.partial ? `<br><span class="muted">сегодня без учёта возвратов, точная сумма после закрытия смены</span>` : ""}` : "")}
     ${kpi("Валовая прибыль", gp ? shortMoney(gp.profit) : (rev && rev.partial ? "—" : sk()), gp ? `${deltaHTML(gp.profit, sumRows(S.paloma.gpPrev)?.profit)} · маржа ${margin==null?"—":margin.toFixed(1)+"%"}${rev && rev.partial ? " · без сегодня" : ""}` : (rev && rev.partial ? "посчитается после закрытия смены" : ""))}
