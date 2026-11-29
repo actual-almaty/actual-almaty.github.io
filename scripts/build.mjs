@@ -181,6 +181,18 @@ async function writeTeamSales(call, today) {
       purchases[m0] = { total: Math.round(total), count: r.documents.length, limited: !!r.limited, bySupplier: by };
     }
   } catch (e) { console.error('Закуп не получен:', e.message); }
+  // Оплаты по видам (Kaspi, Halyk, наличные) — для расчёта комиссий банков
+  const payments = {};
+  try {
+    for (const m0 of [from.slice(0, 7), today.slice(0, 7)]) {
+      if (payments[m0]) continue;
+      const last = new Date(Date.UTC(+m0.slice(0, 4), +m0.slice(5, 7), 0)).toISOString().slice(0, 10);
+      const r = await call('query_metrics', { metrics: ['payments'], group_by: ['payment_type'], date_from: m0 + '-01', date_to: last < today ? last : today });
+      if (r.success === false) throw new Error(r.message || 'нет оплат');
+      const by = {}; for (const x of (r.sections?.[0]?.rows || [])) by[x.dims?.payment_type?.name || '?'] = Math.round(Number(x.values?.payments || 0));
+      payments[m0] = by;
+    }
+  } catch (e) { console.error('Оплаты по видам не получены:', e.message); }
   const version = new Date().toISOString();
   const boxes = {};
   for (const [login, k] of Object.entries(keys)) {
@@ -190,7 +202,7 @@ async function writeTeamSales(call, today) {
     const ecdh = crypto.createECDH('prime256v1'); ecdh.generateKeys();
     const key = crypto.createHash('sha256').update(ecdh.computeSecret(Buffer.from(k.pub, 'base64'))).digest();
     const iv = crypto.randomBytes(12); const c = crypto.createCipheriv('aes-256-gcm', key, iv);
-    const ct = Buffer.concat([c.update(JSON.stringify(k.role === 'admin' ? { from, to: today, version, rows: mine, purchases } : { from, to: today, version, rows: mine }), 'utf8'), c.final(), c.getAuthTag()]);
+    const ct = Buffer.concat([c.update(JSON.stringify(k.role === 'admin' ? { from, to: today, version, rows: mine, purchases, payments } : { from, to: today, version, rows: mine }), 'utf8'), c.final(), c.getAuthTag()]);
     boxes[login] = { epk: ecdh.getPublicKey().toString('base64'), iv: iv.toString('base64'), ct: ct.toString('base64') };
   }
   fs.writeFileSync('team/d/sales.json', JSON.stringify({ version, from, to: today, boxes }));

@@ -188,7 +188,7 @@ body.ny main:before{content:"";display:block;height:8px;margin:-30px -36px 22px;
 @media (max-width:820px){body.ny main:before{margin:-16px -16px 16px}}
 </style>
 <script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
-(function(){var V="20261129234326";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+(function(){var V="20261129234719";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
 setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
@@ -1552,7 +1552,7 @@ function vTeam(){
 }
 
 /* ---------- итоги месяца: выручка − закуп − зарплата − аренда − коммуналка − прочее ---------- */
-const RENT_DEFAULT = 3400000, UTIL_DEFAULT = 350000, ADS_DEFAULT = 850000, MISC_DEFAULT = 75000, COURIER_PER_DAY = 1000;
+const KASPI_QR_RATE = 0.95, RENT_DEFAULT = 3400000, UTIL_DEFAULT = 350000, ADS_DEFAULT = 850000, MISC_DEFAULT = 75000, COURIER_PER_DAY = 1000;
 function monthPayroll(k){
   const out = [], rows = (S.pal && S.pal.rows || []).filter(r => r[1].startsWith(k));
   const salesOf = id => rows.filter(r => r[0] === id).reduce((a, r) => a + (+r[2] || 0), 0);
@@ -1581,7 +1581,10 @@ function monthResultCard(k){
   ["Налоги и соцплатежи (ОПВ, СО, ВОСМС)","Комиссия Kaspi","Банк и эквайринг (Halyk, Kaspi QR)"].forEach(c => { const has = Object.keys(otherBy).some(x => x.split(" ")[0] === c.split(" ")[0]); if (!has) otherBy[c] = null; });
   const other = Object.values(otherBy).reduce((a, v) => a + (v || 0), 0);
   const purTot = pur ? pur.total : 0;
-  const res = rev - purTot - payTot - rent - util - ads - misc - cour - other;
+  const pays = S.pal.payments && S.pal.payments[k] || null, kaspiPay = pays ? num(pays["Kaspi"]) : 0, halykPay = pays ? num(pays["Halyk"]) : 0, cashPay = pays ? num(pays["Наличными"]) : 0;
+  const bankEx = sumCat(/банк|эквайр/i), kaspiFee = bankEx ? 0 : Math.round(kaspiPay * KASPI_QR_RATE / 100);
+  if (!bankEx) delete otherBy["Банк и эквайринг (Halyk, Kaspi QR)"];
+  const res = rev - purTot - payTot - rent - util - ads - misc - cour - other - kaspiFee;
   const line = (l, v, cls, b, sub) => `<div class="row" style="align-items:flex-start"><div class="nm" style="white-space:normal;${b?"font-weight:700":""}">${l}${sub?`<div class="muted small" style="white-space:normal;line-height:1.45;margin-top:2px">${sub}</div>`:""}</div><div class="rt ${cls||""}" style="${b?"font-weight:700;font-size:16px":""}">${v}</div></div>`;
   const sup = pur ? Object.entries(pur.bySupplier).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([n,v])=>`${esc(n)} ${shortMoney(v)}`).join(" · ") : "";
   return `<div class="card mt" style="border:2px solid var(--sand,#C2A36B)"><h3>Итоги месяца · ${monthLabel(k)}</h3><div class="list">
@@ -1591,6 +1594,7 @@ function monthResultCard(k){
     ${line("− Аренда", money(-rent), "", false, rentEx ? "из журнала расходов" : "3 400 000 ₸ в месяц")}
     ${line("− Коммуналка", money(-util), "", false, utilEx ? "из журнала расходов" : "оценка 300–400 тыс — внесите точную сумму как расход «Коммунальные и связь»")}
     ${line("− Таргет и реклама", money(-ads), "", false, adsEx ? "из журнала расходов" : "оценка 500 тыс – 1,2 млн — внесите точную сумму как расход «Реклама и таргет»")}
+    ${bankEx ? "" : line("− Комиссия Kaspi Pay в бутике (от 0,95%)", pays ? money(-kaspiFee) : "нет данных", "", false, pays ? `оплаты Kaspi ${shortMoney(kaspiPay)} × 0,95% (Kaspi Gold/QR). Покупки в Kaspi Red/рассрочку стоят 10,4% — точную сумму смотрите в Kaspi Pay → Продажи и внесите как «Банк и эквайринг». Halyk ${shortMoney(halykPay)} — ставку терминала уточните; наличные ${shortMoney(cashPay)}` : "")}
     ${line("− Хозтовары, пакеты, упаковка, прочее", money(-misc), "", false, miscEx ? "из журнала расходов" : "оценка 50–100 тыс в месяц")}
     ${line("− Курьеры (отправка посылок Kaspi)", money(-cour), "", false, courEx ? "из журнала расходов" : `≈ 1 000 ₸ в день × ${dim} дн.; возвраты туда-обратно — внесите как «Доставка»`)}
     ${Object.entries(otherBy).sort((a,b)=>(b[1]||0)-(a[1]||0)).map(([c,v]) => v == null ? line("− " + esc(c), `<span class="muted">не внесено</span>`, "", false, "внесите через «+ Расход»") : line("− " + esc(c), money(-v), "", false, /зарплат/i.test(c) ? "вне расчёта по продавцам (SMM и др.)" : "из журнала расходов")).join("")}
