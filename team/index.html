@@ -343,7 +343,6 @@ function renderMe(){
   h+=summaryCard(st, monthName(S.month));
   if(st.plan){
     h+='<div class="grid2"><div class="card"><div class="kicker">Бонус сейчас</div><div class="mid">'+money(st.bonus)+'</div><div class="small muted"><span class="tier t'+st.rate+'">'+st.rate+'%</span> от итога</div></div>';
-    if(st.added) h+='<div class="card"><div class="kicker">Добавлено от уволенных</div><div class="row" style="margin-top:6px"><div class="mid">'+money(st.addedDone)+'</div><div class="small muted">из '+money(st.added)+' · '+Math.round(st.addedDone/st.added*100)+'%</div></div><div class="small muted" style="margin-top:4px;line-height:1.5">Считается, когда продажи выше личного плана '+money(st.plan)+'. Бонус — по шкале от личного плана.</div></div>';
     var okl = emp.fixed ? emp.fixed : emp.hourly*emp.hours;
     h+='<div class="card"><div class="kicker">Оклад</div><div class="mid">'+money(okl)+'</div><div class="small muted">'+(emp.fixed?"фиксированный":emp.hours+" ч × "+emp.hourly+" ₸ по графику")+'</div></div></div>';
     if(S.month===cur && st.forecast!=null){
