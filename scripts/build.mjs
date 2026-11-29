@@ -193,6 +193,25 @@ async function writeTeamSales(call, today) {
       payments[m0] = by;
     }
   } catch (e) { console.error('Оплаты по видам не получены:', e.message); }
+  // Каспи Магазин: заказы, списанные в Paloma (примечание «Kaspi … заказы …»), сумма по ценам Paloma
+  const kaspi = {};
+  try {
+    for (const m0 of [from.slice(0, 7), today.slice(0, 7)]) {
+      if (kaspi[m0]) continue;
+      const last = new Date(Date.UTC(+m0.slice(0, 4), +m0.slice(5, 7), 0)).toISOString().slice(0, 10);
+      const r = await call('list_documents', { document_type: 'd_cancellation', date_from: m0 + '-01', date_to: last, conducted: 1, limit: 100 });
+      if (r.success === false || !Array.isArray(r.documents)) throw new Error(r.message || 'нет списаний');
+      let sum = 0, items = 0; const orders = new Set();
+      for (const d of r.documents) {
+        const g = await call('get_document', { document_type: 'd_cancellation', id: d.id });
+        const note = String(g.header?.note || '');
+        if (!/kaspi/i.test(note) || /возврат/i.test(note)) continue;
+        (note.match(/\b1\d{9}\b/g) || []).forEach(o => orders.add(o));
+        for (const l of (g.lines || [])) { const q = Number(l.quantity || 0); items += q; sum += q * (globalThis.PRICE?.[String(l.item?.id)] || 0); }
+      }
+      kaspi[m0] = { revenue: Math.round(sum), orders: orders.size, items };
+    }
+  } catch (e) { console.error('Каспи Магазин не посчитан:', e.message); }
   const version = new Date().toISOString();
   const boxes = {};
   for (const [login, k] of Object.entries(keys)) {
@@ -202,11 +221,11 @@ async function writeTeamSales(call, today) {
     const ecdh = crypto.createECDH('prime256v1'); ecdh.generateKeys();
     const key = crypto.createHash('sha256').update(ecdh.computeSecret(Buffer.from(k.pub, 'base64'))).digest();
     const iv = crypto.randomBytes(12); const c = crypto.createCipheriv('aes-256-gcm', key, iv);
-    const ct = Buffer.concat([c.update(JSON.stringify(k.role === 'admin' ? { from, to: today, version, rows: mine, purchases, payments } : { from, to: today, version, rows: mine }), 'utf8'), c.final(), c.getAuthTag()]);
+    const ct = Buffer.concat([c.update(JSON.stringify(k.role === 'admin' ? { from, to: today, version, rows: mine, purchases, payments, kaspi } : { from, to: today, version, rows: mine }), 'utf8'), c.final(), c.getAuthTag()]);
     boxes[login] = { epk: ecdh.getPublicKey().toString('base64'), iv: iv.toString('base64'), ct: ct.toString('base64') };
   }
   fs.writeFileSync('team/d/sales.json', JSON.stringify({ version, from, to: today, boxes }));
-  console.log('Продажи сотрудников из Paloma:', rows.length, 'строк, с', from, 'по', today, '| закуп:', Object.entries(purchases).map(([m, v]) => m + ' ' + v.total + ' (' + v.count + ' док.)').join(', ') || 'нет');
+  console.log('Продажи сотрудников из Paloma:', rows.length, 'строк, с', from, 'по', today, '| Каспи:', Object.entries(kaspi).map(([m, v]) => m + ' ' + v.revenue + ' (' + v.orders + ' зак.)').join(', '), '| закуп:', Object.entries(purchases).map(([m, v]) => m + ' ' + v.total + ' (' + v.count + ' док.)').join(', ') || 'нет');
 }
 
 // Остатки для кабинета сотрудников: шифруются публичным ключом, открыть могут только сотрудники
@@ -236,6 +255,7 @@ function writeTeamStock(pages, stock) {
 }
 
 const pages = await loadItems();
+globalThis.PRICE = {}; for (const p of pages) for (const it of (p.json.data || [])) if (it && it.id != null) globalThis.PRICE[String(it.id)] = Number(it.price) || 0;
 let stock = null;
 try { stock = await loadStock(); } catch (e) { console.error('Остатки не загрузились:', e.message); }
 const photos = loadSitePhotos();
