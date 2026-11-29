@@ -145,9 +145,26 @@ body.ny .snow{mix-blend-mode:normal;filter:drop-shadow(0 0 1px rgba(120,140,170,
 .nycard .kz{font-family:var(--serif);font-size:16px;line-height:1.5;margin:6px 0}
 .nycard .ru{font-size:13px;color:#cfe0d4;line-height:1.5}
 .nycard .sig{margin-top:10px;font-size:12px;color:#e8c46b;letter-spacing:.08em}
+/* ---- праздник: эмодзи и конфетти ---- */
+.fx{position:fixed;inset:0;pointer-events:none;z-index:40;overflow:hidden}
+.fx .em{position:absolute;bottom:-40px;font-size:26px;animation:emup 3.2s ease-out forwards}
+@keyframes emup{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translateY(-75vh) scale(1.15) rotate(15deg);opacity:0}}
+.cheer{border:0;text-align:center;color:#141414;background:linear-gradient(135deg,#f3e3bd,#e7c98a)}
+.cheer .t{font-family:var(--serif);font-size:22px;font-weight:600;margin:4px 0}
+.cheer .s{font-size:13px;line-height:1.5}
+.cheer.top{background:linear-gradient(135deg,#141414,#3a2f1d);color:#fff}.cheer.top .s{color:#e7d6b1}
+.cheer.soft{background:#fff;border:1px solid var(--line)}
+.payday{background:linear-gradient(135deg,#141414,#2d2416);color:#fff;border:0}
+.payday .kicker{color:var(--gold2)}
+.payday .t{font-family:var(--serif);font-size:22px;margin:6px 0 4px}
+.payday .li2{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid rgba(255,255,255,.1);font-size:14px}
+.payday .li2 b{color:#fff}.payday .tot{font-size:18px;color:var(--gold2)}
+.payday .kz{font-family:var(--serif);font-size:15px;line-height:1.5;margin-top:10px}
+.payday .ru{font-size:12.5px;color:#cfc6b8;line-height:1.5;margin-top:4px}
+@media (prefers-reduced-motion:reduce){.fx{display:none}}
 </style>
 <script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
-(function(){var V="20261129231747";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+(function(){var V="20261129231953";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
 setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
@@ -408,14 +425,67 @@ function nyCard(emp){
   return '<div class="card nycard"><div style="font-size:30px">🎄</div><div class="t">'+y+'</div><div class="kz">'+kz+'</div><div class="ru">'+ru+'</div><div class="sig">ACTUAL · Жанерке</div></div>';
 }
 function applySeason(){ var on=isNY(); document.body.classList.toggle("ny",on); var sn=document.getElementById("snow"); if(on&&!sn){sn=document.createElement("div");sn.id="snow";sn.className="snow";document.body.appendChild(sn);} if(!on&&sn) sn.remove(); }
+/* ---------- праздник за выполнение плана ---------- */
+function fxEmoji(list,n){ var box=document.createElement("div"); box.className="fx"; document.body.appendChild(box);
+  for(var i=0;i<n;i++){ var e=document.createElement("span"); e.className="em"; e.textContent=list[i%list.length]; e.style.left=(5+Math.random()*90)+"%"; e.style.animationDelay=(Math.random()*1.4)+"s"; e.style.fontSize=(20+Math.random()*16)+"px"; box.appendChild(e); }
+  setTimeout(function(){box.remove()},5200); }
+function fxConfetti(power){ var c=document.createElement("canvas"); c.className="fx"; document.body.appendChild(c); var w=c.width=innerWidth, h=c.height=innerHeight, x=c.getContext("2d");
+  var cols=["#C2A36B","#E8C46B","#141414","#d9534f","#2F6B4F","#fff3d6"], P=[];
+  for(var i=0;i<power;i++) P.push({x:w/2+(Math.random()-.5)*w*.3, y:h*.35, vx:(Math.random()-.5)*14, vy:-Math.random()*14-4, r:4+Math.random()*5, c:cols[i%cols.length], a:Math.random()*6, va:(Math.random()-.5)*.3});
+  var t0=Date.now(); (function fr(){ var dt=Date.now()-t0; x.clearRect(0,0,w,h); P.forEach(function(p){p.vy+=.35;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.a+=p.va;x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.c;x.globalAlpha=Math.max(0,1-dt/4200);x.fillRect(-p.r,-p.r/2,p.r*2,p.r);x.restore()}); if(dt<4200) requestAnimationFrame(fr); else c.remove(); })(); }
+function cheerCard(st, formal){
+  if(!st||!st.plan) return "";
+  var p=st.pct;
+  if(p>=120) return '<div class="card cheer top"><div style="font-size:30px">🏆🔥</div><div class="t">'+(formal?'Керемет! Сіз — нағыз чемпион!':'Керемет! Сен — нағыз чемпион!')+'</div><div class="s">Жоспар '+Math.round(p)+'% — ең жоғары бонус 4%.<br>План перевыполнен на '+Math.round(p)+'% — '+(formal?'Вы молодец!':'ты молодец!')+'</div></div>';
+  if(p>=100) return '<div class="card cheer"><div style="font-size:30px">🎉🥳</div><div class="t">'+(formal?'Жоспар орындалды! Жарайсыз!':'Жоспар орындалды! Жарайсың!')+'</div><div class="s">'+Math.round(p)+'% — бонус 3%. 120%-ға жетсе — 4%!<br>План выполнен! До 120% и бонуса 4% осталось '+money(st.plan*1.2-st.sales)+'.</div></div>';
+  if(p>=70) return '<div class="card cheer soft"><div style="font-size:24px">💪👍</div><div class="t" style="font-size:18px">'+(formal?'Жақсы қарқын, тоқтамаңыз!':'Жақсы қарқын, тоқтама!')+'</div><div class="s muted">'+Math.round(p)+'% — '+(formal?'Давайте ещё, до 100% осталось ':'давай ещё, до 100% осталось ')+money(st.plan-st.sales)+'.</div></div>';
+  if(p>=60) return '<div class="card cheer soft"><div style="font-size:22px">🙂💪</div><div class="s">'+Math.round(p)+'% — '+(formal?'бонус басталды! Алға!':'бонус басталды! Алға!')+' · Бонус уже пошёл, '+(formal?'давайте':'давай')+' больше!</div></div>';
+  return "";
+}
+function celebrate(st){
+  if(!st||!st.plan) return; var p=st.pct, lvl=p>=120?4:p>=100?3:p>=70?2:p>=60?1:0; if(!lvl) return;
+  var k="fx_"+ymNow()+"_"+lvl; try{ if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,"1"); }catch(e){}
+  setTimeout(function(){
+    if(lvl===1) fxEmoji(["💪","🙂"],6);
+    else if(lvl===2) fxEmoji(["💪","👍","🔥"],12);
+    else if(lvl===3){ fxConfetti(140); fxEmoji(["🎉","🥳","👏"],10); }
+    else { fxConfetti(260); setTimeout(function(){fxConfetti(160)},900); fxEmoji(["🏆","🔥","👑","🎉"],16); }
+  },400);
+}
+/* ---------- день зарплаты: итог месяца (с последнего дня 22:00 до нового плана, максимум до 5-го) ---------- */
+function paydayMonth(emp){
+  var d=almatyNow(), y=d.getUTCFullYear(), m=d.getUTCMonth(), dd=d.getUTCDate(), hh=d.getUTCHours(), last=new Date(Date.UTC(y,m+1,0)).getUTCDate();
+  var cur=ymNow();
+  if(dd===last && hh>=22) return cur;
+  if(dd<=5 && emp.plan_month!==cur){ var pm=new Date(Date.UTC(y,m-1,1)); return pm.getUTCFullYear()+"-"+String(pm.getUTCMonth()+1).padStart(2,"0"); }
+  return null;
+}
+function paydayCard(emp, tiers){
+  var k=paydayMonth(emp); if(!k) return "";
+  var st=monthStats(emp,k,tiers); if(!st.plan) return "";
+  var okl=emp.fixed?emp.fixed:emp.hourly*emp.hours; if(emp.okl_override&&emp.okl_override.month===k) okl=emp.okl_override.amount;
+  var bonus=st.bonus||0, formal=!!emp.formal, first=String(emp.name||"").split(" ")[0];
+  var kz=formal?'Құттықтаймыз, '+esc(first)+'! Бұл — Сіздің адал еңбегіңіздің нәтижесі. Рахмет, жаңа айда да бірге жаңа шыңдарға!':'Құттықтаймыз, '+esc(first)+'! Бұл — сенің адал еңбегіңнің нәтижесі. Рахмет, жаңа айда да бірге жаңа шыңдарға!';
+  var ru=formal?'Поздравляем, '+esc(first)+'! Это результат Вашего честного труда. Спасибо — в новом месяце к новым вершинам вместе!':'Поздравляем, '+esc(first)+'! Это результат твоего честного труда. Спасибо — в новом месяце к новым вершинам вместе!';
+  return '<div class="card payday"><div class="kicker">Ай қорытындысы · '+monthName(k)+'</div><div class="t">🎉 '+(formal?'Жарайсыз!':'Жарайсың!')+'</div>'
+   +'<div class="li2"><span>Сатылым / Продажи</span><b>'+money(st.sales)+'</b></div>'
+   +'<div class="li2"><span>Жоспар / План</span><b>'+Math.round(st.pct)+'%</b></div>'
+   +'<div class="li2"><span>Бонус '+st.rate+'%</span><b>'+money(bonus)+'</b></div>'
+   +'<div class="li2"><span>Оклад</span><b>'+money(okl)+'</b></div>'
+   +'<div class="li2"><span>Барлығы / Итого</span><b class="tot">'+money(bonus+okl)+'</b></div>'
+   +'<div class="kz">'+kz+'</div><div class="ru">'+ru+'</div><div class="small" style="margin-top:8px;color:#9a9286">Итог предварительный: окончательно — после сверки возвратов.</div></div>';
+}
 function renderMe(){
   var b=S.boot, emp=S.previewEmp||b.emp, tiers=b.tiers, cur=ymNow();
   var months=[cur, ymPrev(cur)];
   if(!S.month||months.indexOf(S.month)<0) S.month=cur;
   var st=monthStats(emp,S.month,tiers);
   var h=(S.previewEmp?'<button class="chip" id="pvx" style="margin-top:14px">← Назад к команде</button><div class="small muted" style="margin-top:6px">Так кабинет видит сотрудник</div>':'')+'<h1>'+esc(emp.name)+'</h1><div class="muted small">Личный кабинет · данные из Paloma</div>';
+  var pd=paydayCard(emp,tiers); if(pd) h+=pd;
   if(isNYGreet()) h+=nyCard(emp);
-  h+=motiCard(emp, monthStats(emp,cur,tiers), tiers);
+  var stCur=monthStats(emp,cur,tiers);
+  if(!pd) h+=cheerCard(stCur, !!emp.formal);
+  h+=motiCard(emp, stCur, tiers);
   h+='<div class="chips">'+months.map(function(m){return '<button class="chip '+(m===S.month?"on":"")+'" data-m="'+m+'">'+cap(monthName(m))+'</button>'}).join("")+'</div>';
   h+=summaryCard(st, monthName(S.month));
   if(st.plan){
@@ -433,6 +503,7 @@ function renderMe(){
   $("#view").innerHTML=h;
   document.querySelectorAll(".chip[data-m]").forEach(function(c){c.onclick=function(){S.month=c.dataset.m;renderMe()}});
   var px=$("#pvx"); if(px) px.onclick=function(){S.previewEmp=null;render();scrollTo(0,0)};
+  if(pd){ try{ var pk="pay_"+paydayMonth(emp); if(!sessionStorage.getItem(pk)){ sessionStorage.setItem(pk,"1"); setTimeout(function(){fxConfetti(260);fxEmoji(["🎉","💰","🏆","👏"],14)},400); } }catch(e){} } else celebrate(stCur);
 }
 function cap(s){return s[0].toUpperCase()+s.slice(1)}
 function summaryCard(st, mname, store){
