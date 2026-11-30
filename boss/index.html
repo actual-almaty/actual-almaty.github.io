@@ -188,7 +188,7 @@ body.ny main:before{content:"";display:block;height:8px;margin:-30px -36px 22px;
 @media (max-width:820px){body.ny main:before{margin:-16px -16px 16px}}
 </style>
 <script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
-(function(){var V="20261201013911";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+(function(){var V="20261201014146";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
 setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
@@ -1853,7 +1853,7 @@ function vReturns(from, to, pr){
 /* ========== план продаж ========== */
 const DOW_FULL = ["понедельник","вторник","среда","четверг","пятница","суббота","воскресенье"];
 const planOf = k => S.data.plans.find(x => x.id === k) || null;
-const BONUS_SCALE = [[0,0],[60,0.5],[70,1],[80,2],[100,3],[120,4],[130,5],[150,6]]; /* шкала с 11.11.2026 */
+const BONUS_SCALE = [[0,0],[60,0.5],[70,1],[80,2],[100,3],[120,4]]; /* шкала с 11.11.2026 */
 function tierRate(pl, pct){ const t = BONUS_SCALE; let r = t[0][1]; for (const [th, rt] of t) if (pct >= th) r = rt; return r; }
 function tierCls(pl, pct){ const t = BONUS_SCALE; const top = t[t.length-1][0]; return pct >= top ? "t3" : pct >= 100 ? "t2" : pct >= 80 ? "t1" : "t0"; }
 function empPlanTo(pl, empId, toDs){ let s = 0; for (const [ds, d] of Object.entries(pl.days || {})) if (ds <= toDs) s += num(d.emp?.[empId]); return s; }
