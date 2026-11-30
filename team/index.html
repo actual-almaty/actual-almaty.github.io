@@ -164,7 +164,7 @@ body.ny .snow{mix-blend-mode:normal;filter:drop-shadow(0 0 1px rgba(120,140,170,
 @media (prefers-reduced-motion:reduce){.fx{display:none}}
 </style>
 <script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
-(function(){var V="20261201012510";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+(function(){var V="20261201013925";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
 setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
@@ -412,7 +412,7 @@ function motiCard(emp, st, tiers){
   if(st&&st.plan){
     var d=almatyNow(), last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate(), left=Math.max(1,last-d.getUTCDate()+1);
     var next=null; (tiers||[]).forEach(function(t){ if(next===null && t[0]>st.pct) next=t; });
-    if(st.prob){ goal='Сынақ айы: әр сатылымнан <b>1%</b>. Жоспар '+short(st.plan)+' — қазір '+Math.round(st.pct)+'%. Келесі айдан бонус 4%-ға дейін!<br><span style="color:#cfc6b8">Испытательный месяц: 1% с каждой продажи. План '+short(st.plan)+' — сейчас '+Math.round(st.pct)+'%. Со следующего месяца бонус до 4%!</span>'; }
+    if(st.prob){ goal='Сынақ айы: әр сатылымнан <b>1%</b>. Жоспар '+short(st.plan)+' — қазір '+Math.round(st.pct)+'%. Келесі айдан бонус 6%-ға дейін!<br><span style="color:#cfc6b8">Испытательный месяц: 1% с каждой продажи. План '+short(st.plan)+' — сейчас '+Math.round(st.pct)+'%. Со следующего месяца бонус до 6%!</span>'; }
     else if(!next){ goal=formal?'<b>'+Math.round(st.pct)+'%</b> — жоспар асыра орындалды, ең жоғары бонус Сіздікі! Осы қарқынды ұстаңыз.<br><span style="color:#cfc6b8">План перевыполнен — максимальный бонус ваш! Держите темп.</span>':'<b>'+Math.round(st.pct)+'%</b> — жоспар асыра орындалды, ең жоғары бонус сенікі! Осы қарқынды ұста.<br><span style="color:#cfc6b8">План перевыполнен — максимальный бонус твой! Держи темп.</span>'; }
     else { var need=st.plan*next[0]/100-st.sales, per=need/left;
       goal=(formal?next[0]+'%-ға ('+next[1]+'% бонус) жету үшін тағы <b>'+money(need)+'</b>, күніне шамамен '+short(per)+'.':next[0]+'%-ға ('+next[1]+'% бонус) жету үшін тағы <b>'+money(need)+'</b>, күніне шамамен '+short(per)+'.')+'<br><span style="color:#cfc6b8">До '+next[0]+'% (бонус '+next[1]+'%) осталось '+money(need)+' — примерно '+short(per)+' в день.</span>'; }
@@ -440,9 +440,9 @@ function fxConfetti(power){ var c=document.createElement("canvas"); c.className=
 function cheerCard(st, formal){
   if(!st||!st.plan) return "";
   if(st.prob){ var ex=st.plan*1.2*0.04, KZM=["қаңтар","ақпан","наурыз","сәуір","мамыр","маусым","шілде","тамыз","қыркүйек","қазан","қараша","желтоқсан"], RUM=["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"], RUN=["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"], pm=+st.prob.month.slice(5,7)-1, nm=(pm+1)%12;
-    return '<div class="card cheer"><div style="font-size:28px">🌱🚀</div><div class="t">'+cap(KZM[pm])+' — сынақ айы</div><div class="s">'+cap(KZM[pm])+' айында: оклад + барлық сатылымнан тұрақты 1% (қазір '+money(st.bonus||0)+').<br>'+cap(KZM[nm])+'дан бастап — жалпы жүйе: жоспар бойынша 4%-ға дейін. Мысалы, '+short(st.plan)+' жоспарды 120% орындасаң: <b>'+money(ex)+'</b> бонус + оклад!<br><span style="opacity:.8">'+cap(RUM[pm])+' — испытательный срок: оклад + стабильно 1% от всех продаж. С 1 '+RUN[nm]+' — общая система, бонус по плану до 4%: при плане '+short(st.plan)+' и 120% это '+money(ex)+' + оклад.</span></div></div>'; }
+    return '<div class="card cheer"><div style="font-size:28px">🌱🚀</div><div class="t">'+cap(KZM[pm])+' — сынақ айы</div><div class="s">'+cap(KZM[pm])+' айында: оклад + барлық сатылымнан тұрақты 1% (қазір '+money(st.bonus||0)+').<br>'+cap(KZM[nm])+'дан бастап — жалпы жүйе: жоспар бойынша 6%-ға дейін. Мысалы, '+short(st.plan)+' жоспарды 120% орындасаң: <b>'+money(ex)+'</b> бонус + оклад!<br><span style="opacity:.8">'+cap(RUM[pm])+' — испытательный срок: оклад + стабильно 1% от всех продаж. С 1 '+RUN[nm]+' — общая система, бонус по плану до 6%: при плане '+short(st.plan)+' и 120% это '+money(ex)+' + оклад.</span></div></div>'; }
   var p=st.pct;
-  if(p>=120) return '<div class="card cheer top"><div style="font-size:30px">🏆🔥</div><div class="t">'+(formal?'Керемет! Сіз — нағыз чемпион!':'Керемет! Сен — нағыз чемпион!')+'</div><div class="s">Жоспар '+Math.round(p)+'% — ең жоғары бонус 4%.<br>План перевыполнен на '+Math.round(p)+'% — '+(formal?'Вы молодец!':'ты молодец!')+'</div></div>';
+  if(p>=120) return '<div class="card cheer top"><div style="font-size:30px">🏆🔥</div><div class="t">'+(formal?'Керемет! Сіз — нағыз чемпион!':'Керемет! Сен — нағыз чемпион!')+'</div><div class="s">Жоспар '+Math.round(p)+'% — бонус '+String(st.rate).replace('.',',')+'%'+(st.rate>=6?' (ең жоғары)':'')+'.<br>План перевыполнен на '+Math.round(p)+'% — '+(formal?'Вы молодец!':'ты молодец!')+'</div></div>';
   if(p>=100) return '<div class="card cheer"><div style="font-size:30px">🎉🥳</div><div class="t">'+(formal?'Жоспар орындалды! Жарайсыз!':'Жоспар орындалды! Жарайсың!')+'</div><div class="s">'+Math.round(p)+'% — бонус 3%. 120%-ға жетсе — 4%!<br>План выполнен! До 120% и бонуса 4% осталось '+money(st.plan*1.2-st.sales)+'.</div></div>';
   if(p>=70) return '<div class="card cheer soft"><div style="font-size:24px">💪👍</div><div class="t" style="font-size:18px">'+(formal?'Жақсы қарқын, тоқтамаңыз!':'Жақсы қарқын, тоқтама!')+'</div><div class="s muted">'+Math.round(p)+'% — '+(formal?'Давайте ещё, до 100% осталось ':'давай ещё, до 100% осталось ')+money(st.plan-st.sales)+'.</div></div>';
   if(p>=60) return '<div class="card cheer soft"><div style="font-size:22px">🙂💪</div><div class="s">'+Math.round(p)+'% — '+(formal?'бонус басталды! Алға!':'бонус басталды! Алға!')+' · Бонус уже пошёл, '+(formal?'давайте':'давай')+' больше!</div></div>';
@@ -542,7 +542,7 @@ function summaryCard(st, mname, store){
     var nt=nextTier(pct,S.boot.tiers);
     if(store){}
     else if(nt){ var need=st.plan*nt[0]/100-st.sales; h+='<div style="font-size:13.5px;line-height:1.5">До '+nt[0]+'% (бонус '+nt[1]+'%) осталось <b style="color:var(--gold2)">'+money(need)+'</b></div>'; }
-    else h+='<div style="font-size:13.5px;color:var(--gold2)">Максимальный бонус 4% 🔥</div>';
+    else h+='<div style="font-size:13.5px;color:var(--gold2)">Максимальный бонус 6% 🔥</div>';
   } else h+='<div class="small" style="color:#BDB5A8;margin-top:10px">'+(st.days.length?"План на этот месяц не задан":"Пока нет данных за этот месяц")+'</div>';
   h+='<div class="small" style="color:#9a9286;margin-top:10px;line-height:1.5">Бонус считается от итога: продано минус возвраты.</div></div>';
   return h;
