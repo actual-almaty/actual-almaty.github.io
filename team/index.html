@@ -164,7 +164,7 @@ body.ny .snow{mix-blend-mode:normal;filter:drop-shadow(0 0 1px rgba(120,140,170,
 @media (prefers-reduced-motion:reduce){.fx{display:none}}
 </style>
 <script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
-(function(){var V="20261201010839";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+(function(){var V="20261201012510";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
 setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
@@ -490,6 +490,15 @@ function teamCard(st, formal){
    +'<div style="height:8px;border-radius:8px;background:#eee7da;margin-top:8px;overflow:hidden"><i style="display:block;height:100%;width:'+p+'%;background:linear-gradient(90deg,#8c7550,#C2A36B)"></i></div>'
    +'<div class="small" style="margin-top:8px;line-height:1.5">'+(st.teamHit?'🎉 Команда мақсатқа жетті! Бонусыңа +'+String(g.bonus).replace(".",",")+'% қосылды.<br><span class="muted">Цель команды выполнена — к твоему бонусу +'+String(g.bonus).replace(".",",")+'%.</span>':(formal?'Бутик '+short(g.goal)+' жасаса — әрқайсымызға бонусқа +'+String(g.bonus).replace(".",",")+'%. Тағы '+short(left)+' қалды, бірге жетеміз!':'Бутик '+short(g.goal)+' жасаса — әрқайсымызға бонусқа +'+String(g.bonus).replace(".",",")+'%. Тағы '+short(left)+' қалды, бірге жетеміз!')+'<br><span class="muted">Если магазин сделает '+short(g.goal)+', каждому +'+String(g.bonus).replace(".",",")+'% к бонусу. Осталось '+short(left)+' — вместе дотянем!</span>')+'</div></div>';
 }
+function scheduleCard(emp){
+  var sc=S.boot&&S.boot.schedule&&S.boot.schedule[ymNow()]; if(!sc) return "";
+  var D=["Пн","Вт","Ср","Чт","Пт","Сб","Вс"], today=(almatyNow().getUTCDay()+6)%7;
+  var me=(sc.people||[]).filter(function(p){return p.emp_id===emp.emp_id})[0];
+  var h='<div class="card"><div class="kicker">График · '+monthName(ymNow())+'</div>';
+  if(me) h+='<div style="margin-top:8px">'+me.week.map(function(w,i){var off=/выходн/.test(w);return '<div class="row" style="padding:5px 0;'+(i===today?'font-weight:700;color:var(--ink)':'')+'"><span>'+D[i]+(i===today?' · бүгін':'')+'</span><span class="'+(off?'muted':'')+'">'+esc(w)+'</span></div>'}).join("")+'</div>';
+  h+='<details style="margin-top:8px"><summary class="small" style="cursor:pointer">Вся команда</summary><div style="overflow:auto;margin-top:8px"><table style="width:100%;font-size:12px;border-collapse:collapse"><tr><td></td>'+(sc.people||[]).map(function(p){return '<td style="padding:4px;font-weight:600">'+esc(p.name)+'</td>'}).join("")+'</tr>'+D.map(function(d,i){return '<tr style="border-top:1px solid #eee;'+(i===today?'background:#FBF6EC':'')+'"><td style="padding:4px;font-weight:600">'+d+'</td>'+(sc.people||[]).map(function(p){return '<td style="padding:4px">'+esc(String(p.week[i]).replace(/ \(.*\)/,""))+'</td>'}).join("")+'</tr>'}).join("")+'</table></div>'+(sc.note?'<div class="small muted" style="margin-top:8px;line-height:1.5">'+esc(sc.note)+'</div>':'')+'</details></div>';
+  return h;
+}
 function renderMe(){
   var b=S.boot, emp=S.previewEmp||b.emp, tiers=b.tiers, cur=ymNow();
   var months=[cur, ymPrev(cur)];
@@ -502,6 +511,7 @@ function renderMe(){
   if(!pd) h+=cheerCard(stCur, !!emp.formal);
   h+=motiCard(emp, stCur, tiers);
   h+=teamCard(stCur, !!emp.formal);
+  h+=scheduleCard(emp);
   h+='<div class="chips">'+months.map(function(m){return '<button class="chip '+(m===S.month?"on":"")+'" data-m="'+m+'">'+cap(monthName(m))+'</button>'}).join("")+'</div>';
   h+=summaryCard(st, monthName(S.month));
   if(st.plan){
@@ -538,7 +548,7 @@ function summaryCard(st, mname, store){
   return h;
 }
 function daysBlock(st){
-  if(!st.days.length) return '<h2>По дням</h2><div class="empty">Нет данных. Они появятся, когда руководитель загрузит отчёт из Paloma.</div>';
+  if(!st.days.length) return '<h2>По дням</h2><div class="empty">Пока нет продаж. Они появятся после первых чеков в Paloma — обновление каждые 15 минут.</div>';
   var h='<div class="grid3"><div class="card"><div class="kicker">Рабочих дней</div><div class="mid">'+st.workDays+'</div></div><div class="card"><div class="kicker">В среднем</div><div class="mid">'+short(st.avg)+'</div><div class="small muted">итог за день</div></div><div class="card"><div class="kicker">Лучший день</div><div class="mid">'+short(st.best[3])+'</div><div class="small muted">'+st.best[0].slice(8,10)+'.'+st.best[0].slice(5,7)+'</div></div></div>';
   var mx=0; st.days.forEach(function(d){if(d[1]+d[2]>mx)mx=d[1]+d[2]});
   var y=+S.month.slice(0,4), m=+S.month.slice(5,7), dim=new Date(Date.UTC(y,m,0)).getUTCDate(), map={};

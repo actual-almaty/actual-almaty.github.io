@@ -188,7 +188,7 @@ body.ny main:before{content:"";display:block;height:8px;margin:-30px -36px 22px;
 @media (max-width:820px){body.ny main:before{margin:-16px -16px 16px}}
 </style>
 <script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
-(function(){var V="20261201005940";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+(function(){var V="20261201012510";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
 setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
@@ -1516,6 +1516,11 @@ function empMonthPlan(e, k){
   if (!p) return 0;
   return Object.values(p.days || {}).reduce((a, d) => a + num(d.emp && d.emp[id]), 0);
 }
+function scheduleBossCard(){
+  const sc = S.teamBody && S.teamBody.schedule && S.teamBody.schedule[monthKey(today())]; if (!sc) return "";
+  const D = ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"], td = (new Date().getDay() + 6) % 7;
+  return `<div class="card mt"><h3>График · ${monthLabel(monthKey(today()))}</h3><div class="tbl"><table><thead><tr><th></th>${sc.people.map(p=>`<th>${esc(p.name)}</th>`).join("")}</tr></thead><tbody>${D.map((d,i)=>`<tr style="${i===td?"background:#FBF6EC":""}"><td><b>${d}</b></td>${sc.people.map(p=>`<td class="${/выходн/.test(p.week[i])?"muted":""}">${esc(p.week[i])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${sc.note?`<div class="note">${esc(sc.note)}</div>`:""}</div>`;
+}
 function vTeam(){
   const from = S.teamFrom, to = S.teamTo, k = from.slice(0,7); S.teamMonth = k;
   const pr = payrollRange(from, to);
@@ -1531,7 +1536,7 @@ function vTeam(){
   const hasRep = pr.some(x=>x.fromPaloma);
   const interim = iso(today()) < lastDay(to.slice(0,7)) && to.slice(0,7) >= monthKey(today());
   const totSales = pr.reduce((a,x)=>a+x.sales,0), totRet = pr.reduce((a,x)=>a+x.returns,0);
-  return header("Команда", `<button class="btn ghost" data-act="motiv">💬 Мотивация</button><button class="btn ghost" data-act="pickfile" ${S.uploading?"disabled":""}>${S.uploading?"Загружаю…":"Загрузить отчёт Paloma"}</button><button class="btn" data-act="form" data-col="employees">+ Сотрудник</button>`) + (S.uploadMsg ? `<div class="${S.uploadMsg.ok?"note":"err"}" style="margin:0 0 12px;${S.uploadMsg.ok?"color:var(--green);font-weight:600":""}">${esc(S.uploadMsg.text)}</div>` : "") + rangeBar + dbNote() + `
+  return header("Команда", `<button class="btn ghost" data-act="motiv">💬 Мотивация</button><button class="btn ghost" data-act="pickfile" ${S.uploading?"disabled":""}>${S.uploading?"Загружаю…":"Загрузить отчёт Paloma"}</button><button class="btn" data-act="form" data-col="employees">+ Сотрудник</button>`) + (S.uploadMsg ? `<div class="${S.uploadMsg.ok?"note":"err"}" style="margin:0 0 12px;${S.uploadMsg.ok?"color:var(--green);font-weight:600":""}">${esc(S.uploadMsg.text)}</div>` : "") + scheduleBossCard() + rangeBar + dbNote() + `
   <div class="grid k3">
     ${kpi("Продажи команды", totSales ? shortMoney(totSales) : "—", totSales ? `возвраты ${shortMoney(totRet)} · ${emps.filter(e=>e.active!=="Не работает").length} чел.` : "загрузите «Отчёт по сотрудникам» из Paloma")}
     ${kpi("Фонд оплаты", shortMoney(pr.reduce((a,x)=>a+x.pay,0)), "за " + per + (interim?" · прогноз, итог в конце месяца":"") + (pr.some(x=>x.retDeduct)?` · за возвраты −${money(pr.reduce((a,x)=>a+(x.retDeduct||0),0))}`:""))}
