@@ -188,7 +188,7 @@ body.ny main:before{content:"";display:block;height:8px;margin:-30px -36px 22px;
 @media (max-width:820px){body.ny main:before{margin:-16px -16px 16px}}
 </style>
 <script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
-(function(){var V="20261129235250";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+(function(){var V="20261130233600";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
 setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
@@ -1083,7 +1083,7 @@ async function loadPal(){
     const m = await aesOpen(unhex(t.k), box);
     if (m.body && m.body.me) S.me = m.body.me;
     if (m.body) S.teamBody = m.body;
-    const bp = {}; (m.body && m.body.team || []).forEach(x => { if (x.base_plan && x.plan_month) bp[x.emp_id] = {base: +x.base_plan, month: x.plan_month, full: +x.plan || 0}; });
+    const bp = {}; (m.body && m.body.team || []).forEach(x => { if (x.plans) bp[x.emp_id] = {plans: x.plans, prob: x.probation || null}; });
     if (JSON.stringify(bp) !== JSON.stringify(S.basePlans || {})) { S.basePlans = bp; scheduleRender(); }
     if (!m.ek) return;
     const f = await fetch("../team/d/sales.json?t=" + Date.now(), {cache: "no-store"}).then(r => r.json());
@@ -1315,7 +1315,7 @@ function bMonthFact(){ const k=monthKey(today()); if(!S.pal||!S.pal.rows) return
 function bossName(){ return (S.me&&S.me.name)||"Жанерке"; }
 function bossMoti(){
   const m=BOSS_MOTI[(bDayIdx()+(bossName()==="Жанерке"?0:5))%BOSS_MOTI.length];
-  const k=monthKey(today()), goal=num(curGoals(k).monthRevenue)||num(planOf(k)?.total), fact=bMonthFact();
+  const k=monthKey(today()), goal=num(curGoals(k).monthRevenue)||num(planOf(k)?.total)||teamPlanSum(k), fact=bMonthFact();
   let g="";
   if(goal&&fact!=null){ const d=bAlmaty(), last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate(), left=Math.max(1,last-d.getUTCDate()+1), p=fact/goal*100, need=Math.max(0,goal-fact);
     g=`<div class="goal"><div>Ай фактісі · факт месяца<br><b>${shortMoney(fact)}</b></div><div>Жоспар · план<br><b>${shortMoney(goal)}</b></div><div>Орындалды · выполнено<br><b>${p.toFixed(1)}%</b></div><div>${need?`Күніне керек · нужно в день<br><b>${shortMoney(need/left)}</b>`:`Жоспар орындалды!<br><b>🎉 План выполнен</b>`}</div></div><div class="bar2"><i style="width:${Math.min(100,p)}%"></i></div>`; }
@@ -1331,7 +1331,7 @@ function bossPayday(){
   if(!k||!S.pal||!S.pal.rows) return "";
   const rows=S.pal.rows.filter(r=>r[1].startsWith(k)); if(!rows.length) return "";
   const by={}; rows.forEach(r=>{by[r[0]]=(by[r[0]]||0)+(+r[2]||0)}); const tot=Object.values(by).reduce((a,b)=>a+b,0);
-  const goal=num(curGoals(k).monthRevenue)||num(planOf(k)?.total); const best=Object.entries(by).sort((a,b)=>b[1]-a[1])[0];
+  const goal=num(curGoals(k).monthRevenue)||num(planOf(k)?.total)||teamPlanSum(k); const best=Object.entries(by).sort((a,b)=>b[1]-a[1])[0];
   return `<div class="card boss-pay"><div class="lbl" style="color:#C2A36B;font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:600">Ай қорытындысы · итоги месяца</div><div style="font-family:var(--serif);font-size:26px;margin:6px 0">🎉 Жарайсыз, ${esc(bossName())}!</div>
    <div class="row2"><span>Сатылым · продажи (чеки)</span><b>${money(tot)}</b></div>${goal?`<div class="row2"><span>Жоспар · план</span><b>${(tot/goal*100).toFixed(1)}%</b></div>`:""}${best?`<div class="row2"><span>Айдың үздігі · лучший продавец</span><b>${esc(empName(best[0]))} · ${shortMoney(best[1])}</b></div>`:""}
    <div style="font-family:var(--serif);font-size:17px;line-height:1.5;margin-top:10px">Тағы бір ай артта қалды — команда мен бизнес өсіп келеді. Рахмет еңбегіңізге!</div><div style="font-size:13px;color:#cfc6b8;margin-top:4px">Ещё один месяц позади — команда и бизнес растут. Спасибо за ваш труд! Зарплатную ведомость смотрите в разделе «Команда».</div></div>`;
@@ -1339,7 +1339,7 @@ function bossPayday(){
 function bFxEmoji(list,n){ const box=document.createElement("div"); box.className="fx"; document.body.appendChild(box); for(let i=0;i<n;i++){ const e=document.createElement("span"); e.className="em"; e.textContent=list[i%list.length]; e.style.left=(5+Math.random()*90)+"%"; e.style.animationDelay=(Math.random()*1.4)+"s"; box.appendChild(e);} setTimeout(()=>box.remove(),5200); }
 function bFxConfetti(power){ const c=document.createElement("canvas"); c.className="fx"; document.body.appendChild(c); const w=c.width=innerWidth,h=c.height=innerHeight,x=c.getContext("2d"); const cols=["#C2A36B","#E8C46B","#141414","#d9534f","#2F6B4F","#fff3d6"]; const P=[]; for(let i=0;i<power;i++) P.push({x:w/2+(Math.random()-.5)*w*.4,y:h*.35,vx:(Math.random()-.5)*16,vy:-Math.random()*15-4,r:4+Math.random()*5,c:cols[i%cols.length],a:Math.random()*6,va:(Math.random()-.5)*.3}); const t0=Date.now(); (function fr(){const dt=Date.now()-t0; x.clearRect(0,0,w,h); P.forEach(p=>{p.vy+=.35;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.a+=p.va;x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.c;x.globalAlpha=Math.max(0,1-dt/4200);x.fillRect(-p.r,-p.r/2,p.r*2,p.r);x.restore()}); if(dt<4200) requestAnimationFrame(fr); else c.remove();})(); }
 function bossCelebrate(){
-  const k=monthKey(today()), goal=num(curGoals(k).monthRevenue)||num(planOf(k)?.total), fact=bMonthFact(); if(!goal||fact==null) return;
+  const k=monthKey(today()), goal=num(curGoals(k).monthRevenue)||num(planOf(k)?.total)||teamPlanSum(k), fact=bMonthFact(); if(!goal||fact==null) return;
   const p=fact/goal*100, lvl=p>=120?3:p>=100?2:p>=80?1:0, key="bfx_"+k+"_"+lvl+(bossPayday()?"_pay":"");
   if(!lvl&&!bossPayday()) return; try{ if(sessionStorage.getItem(key)) return; sessionStorage.setItem(key,"1"); }catch(e){}
   setTimeout(()=>{ if(bossPayday()){bFxConfetti(260);bFxEmoji(["🎉","💰","🏆"],14);} else if(lvl===1) bFxEmoji(["💪","🔥","📈"],12); else if(lvl===2){bFxConfetti(160);bFxEmoji(["🎉","🥳"],10);} else {bFxConfetti(260);setTimeout(()=>bFxConfetti(160),900);bFxEmoji(["🏆","👑","🔥"],14);} },500);
@@ -1503,8 +1503,9 @@ function vStock(){
 
 function monthPicker(act, val){ return `<input class="in" type="month" data-act="${act}" value="${val}" style="width:auto">`; }
 /* личный план продавца (первоначальный); план, добавленный от уволенных, — только заметка */
-function basePlanOf(id, k){ const b = S.basePlans && S.basePlans[id]; return b && b.month === k ? b.base : 0; }
-function addedPlanOf(id, k){ const b = S.basePlans && S.basePlans[id]; if (!b || b.month !== k) return 0; const p = planOf(k); const full = num(p && p.monthly && p.monthly[id] && p.monthly[id].total) || b.full; return Math.max(0, full - b.base); }
+function basePlanOf(id, k){ const b = S.basePlans && S.basePlans[id]; return b && b.plans && b.plans[k] != null ? +b.plans[k] : 0; }
+function addedPlanOf(id, k){ const base = basePlanOf(id, k); if (!base) return 0; const p = planOf(k); const full = num(p && p.monthly && p.monthly[id] && p.monthly[id].total); return Math.max(0, full - base); }
+function teamPlanSum(k){ return Object.keys(S.basePlans || {}).reduce((a, id) => a + basePlanOf(id, k), 0); }
 function empMonthPlan(e, k){
   const id = e.id, p = planOf(k);
   const bpl = basePlanOf(id, k); if (bpl) return bpl;
@@ -1557,9 +1558,10 @@ function monthPayroll(k){
   const out = [], rows = (S.pal && S.pal.rows || []).filter(r => r[1].startsWith(k));
   const salesOf = id => rows.filter(r => r[0] === id).reduce((a, r) => a + (+r[2] || 0), 0);
   ((S.teamBody && S.teamBody.team) || []).forEach(e => {
-    const sales = salesOf(e.emp_id), planM = e.plan_month === k;
-    const plan = planM ? (e.base_plan && e.base_plan < e.plan ? e.base_plan : e.plan) : 0;
-    const pctv = plan ? sales / plan * 100 : null, rate = plan ? tierRate(null, pctv) : 0, bonus = Math.max(0, sales) * rate / 100;
+    const sales = salesOf(e.emp_id);
+    const plan = e.plans && e.plans[k] != null ? +e.plans[k] : (e.plan_month === k ? (e.base_plan && e.base_plan < e.plan ? e.base_plan : e.plan) : 0);
+    const prob = e.probation && e.probation.month === k ? e.probation : null;
+    const pctv = plan ? sales / plan * 100 : null, rate = prob ? prob.rate : (plan ? tierRate(null, pctv) : 0), bonus = Math.max(0, sales) * rate / 100;
     let okl = e.fixed ? e.fixed : (e.hourly || 0) * (e.hours || 0); if (e.okl_override && e.okl_override.month === k) okl = e.okl_override.amount;
     out.push({ name: e.name, okl, bonus, rate, pct: pctv, sales, total: okl + bonus });
   });
@@ -1906,7 +1908,7 @@ function vPlan(){
   </div>`;
   const people = `<div class="card mt"><h3>Личные планы продавцов</h3><div class="tbl"><table><thead><tr><th>Продавец</th><th class="n">План месяца</th><th class="n">План на ${repTo?fmtDate(repTo):"дату отчёта"}</th><th class="n">Факт (без возвратов)</th><th class="n">Выполнение</th><th class="n">Ставка</th><th class="n">Процент к выплате</th></tr></thead><tbody>
     ${Object.entries(pl.monthly).map(([id,m]) => { const x = pr.find(y=>y.e.id===id); const net = x ? x.sales : null;
-      return `<tr><td><b>${esc(empName(id))}</b>${num(m.online)?`<div class="muted small">в т.ч. онлайн ${shortMoney(m.online)}</div>`:""}</td><td class="n">${basePlanOf(id,k)?`${money(basePlanOf(id,k))}<div class="muted small">+ ${shortMoney(addedPlanOf(id,k))} от уволенных (заметка)</div>`:money(m.total)}</td><td class="n">${x?.planTo?money(x.planTo):"—"}</td><td class="n">${net!=null&&x.sales?money(net):"—"}</td><td class="n">${x?.exec!=null?`<span class="tier ${tierCls(pl,x.exec)}">${Math.round(x.exec)}%</span>`:"—"}</td><td class="n">${x?.exec!=null?x.pct+"%":"—"}</td><td class="n">${x?.exec!=null?money(x.pctPay):"—"}</td></tr>`; }).join("")}
+      return `<tr><td><b>${esc(empName(id))}</b>${num(m.online)?`<div class="muted small">в т.ч. онлайн ${shortMoney(m.online)}</div>`:""}</td><td class="n">${basePlanOf(id,k)?`${money(basePlanOf(id,k))}${addedPlanOf(id,k)?`<div class="muted small">+ ${shortMoney(addedPlanOf(id,k))} от уволенных (заметка)</div>`:""}`:money(m.total)}</td><td class="n">${x?.planTo?money(x.planTo):"—"}</td><td class="n">${net!=null&&x.sales?money(net):"—"}</td><td class="n">${x?.exec!=null?`<span class="tier ${tierCls(pl,x.exec)}">${Math.round(x.exec)}%</span>`:"—"}</td><td class="n">${x?.exec!=null?x.pct+"%":"—"}</td><td class="n">${x?.exec!=null?money(x.pctPay):"—"}</td></tr>`; }).join("")}
   </tbody></table></div>
   <div class="note">${repTo?`Факт по продавцам — из «Отчёта по сотрудникам» Paloma по ${fmtDate(repTo)}. `:"Факт по продавцам появится после загрузки «Отчёта по сотрудникам» в разделе «Команда». "}Ставка: ${BONUS_SCALE.filter(x=>x[1]).map(([th,r])=>`от ${th}% — ${r}%`).join(" · ")}. Считается от выполнения личного плана месяца, продажи за вычетом возвратов.</div></div>`;
   const list = days.map(ds => { const d = pl.days[ds], dt = new Date(ds+"T12:00:00"), wd = (dt.getDay()+6)%7; const f = S.daily[ds]; const pc = f!=null && ds<=td ? f/d.total*100 : null;
