@@ -171,7 +171,7 @@ const fmt=n=>Math.round(n).toLocaleString('ru-RU').replace(/,/g,' ')+' ₸';
 const mln=n=>(n/1e6).toLocaleString('ru-RU',{maximumFractionDigits:1})+' млн';
 const ROLES={
   stylist:{title:'Стилист-консультант · ваш доход',plan:8000000,max:13000000,okl:h=>500*h,hours:220,hoursRange:[160,270],
-    tiers:[[60,.5],[70,1],[80,2],[100,3],[120,4],[130,4.5]],prob:1},
+    tiers:[[60,.5],[70,1],[80,2],[100,3],[120,4],[130,4.5]],prob:1,plans:[5000000,8000000]},
   online:{title:'Онлайн-менеджер · ваш доход',plan:5000000,max:8000000,okl:()=>150000,probOkl:100000,
     tiers:[[60,1],[70,2],[80,3],[100,4],[120,5]],prob:1}
 };
@@ -181,18 +181,20 @@ function draw(k){
   const R=ROLES[k],S=st[k],el=document.getElementById('c-'+k),prob=S.mode==='prob';
   el.innerHTML=`<div class="lbl">${R.title}</div>
    <div class="seg" role="group" aria-label="Период"><button data-m="main" class="${prob?'':'on'}">После испытательного</button><button data-m="prob" class="${prob?'on':''}">Испытательный месяц</button></div>
+   ${R.plans?`<div class="lbl" style="margin-top:14px">Пример личного плана на месяц</div><div class="seg" role="group" aria-label="План">${R.plans.map(v=>`<button data-p="${v}" class="${v===R.plan?'on':''}">План ${mln(v)}</button>`).join('')}</div>`:''}
    <div class="lbl" style="margin-top:14px">Вы получите за месяц</div>
    <div class="big" data-v="total"></div>
    <div class="ctrl"><label for="s-${k}">Ваши продажи за месяц <b data-v="sales"></b></label><input id="s-${k}" type="range" min="0" max="${R.max}" step="100000" value="${S.sales}"></div>
    ${R.hours?`<div class="ctrl"><label for="h-${k}">Часов по графику <b data-v="hours"></b></label><input id="h-${k}" type="range" min="${R.hoursRange[0]}" max="${R.hoursRange[1]}" step="1" value="${S.hours}"></div>`:''}
-   <div class="rowc"><span>Личный план (пример)</span><span data-v="plan"></span></div>
+   <div class="rowc"><span>Личный план месяца (пример)</span><span data-v="plan"></span></div>
    <div class="rowc"><span>Оклад</span><span data-v="okl"></span></div>
    <div class="rowc"><span data-v="blabel"></span><span data-v="bonus"></span></div>
    ${prob?`<div class="note" style="color:#bfb4a0">В испытательный месяц — стабильно ${R.prob}% от всех продаж, без привязки к плану.</div>`:`<div class="scale">${R.tiers.map((t,i)=>{const nx=R.tiers[i+1];return `<div class="tier" data-t="${i}"><span>${nx?t[0]+'–'+(nx[0]-1)+'%':'от '+t[0]+'%'}</span><i><em></em></i><b>${String(t[1]).replace('.',',')}%</b></div>`}).join('')}</div>
    <div class="note" style="color:#bfb4a0">Пример плана — ${mln(R.plan)}. При ${mln(R.plan*1.3)} (130%) бонус ${String(R.tiers[R.tiers.length-1][1]).replace('.',',')}% — это ${fmt(R.plan*1.3*R.tiers[R.tiers.length-1][1]/100)} сверху оклада.</div>`}`;
   el.querySelector('#s-'+k).addEventListener('input',e=>{S.sales=+e.target.value;upd(k)});
   const h=el.querySelector('#h-'+k); if(h) h.addEventListener('input',e=>{S.hours=+e.target.value;upd(k)});
-  el.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{S.mode=b.dataset.m;draw(k)}));
+  el.querySelectorAll('.seg button[data-m]').forEach(b=>b.addEventListener('click',()=>{S.mode=b.dataset.m;draw(k)}));
+  el.querySelectorAll('.seg button[data-p]').forEach(b=>b.addEventListener('click',()=>{R.plan=+b.dataset.p;S.sales=R.plan;draw(k)}));
   upd(k);
 }
 function upd(k){
