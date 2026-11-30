@@ -205,7 +205,9 @@ function upd(k){
   el.querySelectorAll('.tier').forEach(tr=>{const t=R.tiers[+tr.dataset.t];const hit=!prob&&rate===t[1]&&rate>0;tr.classList.toggle('hit',hit);tr.style.color=hit?'#e8cf9f':'#cfc4b0';tr.querySelector('em').style.width=Math.min(100,Math.max(0,pct/t[0]*100))+'%'});
 }
 function route(){
-  const r=(location.hash||'#stylist').slice(1);const k=['stylist','online','smm'].includes(r)?r:'stylist';
+  const only=document.documentElement.dataset.only;
+  if(only){const nv=document.querySelector('nav.tabs');if(nv)nv.style.display='none';}
+  const r=only||(location.hash||'#stylist').slice(1);const k=['stylist','online','smm'].includes(r)?r:'stylist';
   document.querySelectorAll('.role').forEach(s=>s.classList.toggle('on',s.id==='r-'+k));
   document.querySelectorAll('nav.tabs a').forEach(a=>a.setAttribute('aria-current',a.dataset.r===k));
 }
