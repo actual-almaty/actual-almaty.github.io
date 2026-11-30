@@ -180,9 +180,9 @@ footer a{color:#e8cf9f}
 const fmt=n=>Math.round(n).toLocaleString('ru-RU').replace(/,/g,' ')+' ₸';
 const mln=n=>(n/1e6).toLocaleString('ru-RU',{maximumFractionDigits:1})+' млн';
 const ROLES={
-  stylist:{title:'Стилист-консультант · ваш доход',plan:8000000,max:13000000,okl:h=>500*h,hours:220,hoursRange:[160,270],
+  stylist:{title:'Стилист-консультант · ваш доход',plan:8000000,max:25000000,okl:h=>500*h,hours:220,hoursRange:[160,270],
     tiers:[[60,.5],[70,1],[80,2],[100,3],[120,4],[130,4.5]],prob:1},
-  online:{title:'Онлайн-менеджер · ваш доход',plan:5000000,max:8000000,okl:()=>150000,probOkl:100000,
+  online:{title:'Онлайн-менеджер · ваш доход',plan:5000000,max:15000000,okl:()=>150000,probOkl:100000,
     tiers:[[60,1],[70,2],[80,3],[100,4],[120,5]],prob:1}
 };
 const st={stylist:{sales:8000000,hours:220,mode:'main'},online:{sales:5000000,mode:'main'}};
@@ -195,6 +195,7 @@ function draw(k){
    <div class="lbl" style="margin-top:14px">Вы получите за месяц</div>
    <div class="big" data-v="total"></div>
    <div class="ctrl"><label for="s-${k}">Ваши продажи за месяц <b data-v="sales"></b></label><input id="s-${k}" type="range" min="0" max="${R.max}" step="100000" value="${S.sales}"></div>
+   <div class="note" style="color:#e8cf9f;margin:-4px 0 10px">Потолка дохода нет — бонус идёт с каждой продажи. Ползунок — просто пример.</div>
    ${R.hours?`<div class="ctrl"><label for="h-${k}">Часов по графику <b data-v="hours"></b></label><input id="h-${k}" type="range" min="${R.hoursRange[0]}" max="${R.hoursRange[1]}" step="1" value="${S.hours}"></div>`:''}
    <div class="rowc"><span>Личный план месяца (пример)</span><span data-v="plan"></span></div>
    <div class="rowc"><span>Оклад</span><span data-v="okl"></span></div>
