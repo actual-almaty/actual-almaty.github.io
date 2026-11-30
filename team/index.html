@@ -164,7 +164,7 @@ body.ny .snow{mix-blend-mode:normal;filter:drop-shadow(0 0 1px rgba(120,140,170,
 @media (prefers-reduced-motion:reduce){.fx{display:none}}
 </style>
 <script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
-(function(){var V="20261201005622";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+(function(){var V="20261201005940";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
 setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
@@ -329,7 +329,7 @@ function monthStats(emp, ym, tiers){
   var pct = plan ? sales/plan*100 : null;
   var rate = prob ? prob.rate : (plan ? tierFor(pct,tiers) : null);
   var tg = S.boot && S.boot.teamGoals && S.boot.teamGoals[ym], storeSum = S.boot && S.boot.store ? (S.boot.store[ym]||0) : 0, teamHit = !!(tg && storeSum>=tg.goal);
-  if(teamHit && rate!=null) rate = rate + tg.bonus;
+  if(teamHit && rate!=null && !prob) rate = rate + tg.bonus;
   var last = days.length?days.map(function(d){return d[0]}).sort().pop():null;
   var forecast=null, forecastPct=null;
   if(last && ym===ymNow()){ var y=+ym.slice(0,4),m=+ym.slice(5,7); var dim=new Date(Date.UTC(y,m,0)).getUTCDate(); var el=+last.slice(8,10); if(el>=3){ forecast=sales/el*dim; forecastPct=plan?forecast/plan*100:null; } }
@@ -483,6 +483,7 @@ function paydayCard(emp, tiers){
 }
 function teamCard(st, formal){
   if(!st||!st.teamGoal) return "";
+  if(st.prob) return '<div class="card" style="border-color:var(--gold2)"><div class="kicker">Команда мақсаты · цель команды</div><div class="small" style="margin-top:6px;line-height:1.5">Бутик жоспары: '+short(st.storeSum)+' / '+short(st.teamGoal.goal)+'. Сынақ айында сенің бонусың — тұрақты 1%.<br><span class="muted">План магазина: '+short(st.storeSum)+' из '+short(st.teamGoal.goal)+'. В испытательный месяц твой бонус — стабильно 1%.</span></div></div>';
   var g=st.teamGoal, p=Math.min(100,st.storeSum/g.goal*100), left=Math.max(0,g.goal-st.storeSum);
   return '<div class="card" style="border-color:var(--gold2)"><div class="kicker">Команда мақсаты · цель команды</div>'
    +'<div class="row" style="margin-top:6px"><div class="mid">'+short(st.storeSum)+' / '+short(g.goal)+'</div><div class="small muted">'+p.toFixed(1)+'%</div></div>'

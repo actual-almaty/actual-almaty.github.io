@@ -188,7 +188,7 @@ body.ny main:before{content:"";display:block;height:8px;margin:-30px -36px 22px;
 @media (max-width:820px){body.ny main:before{margin:-16px -16px 16px}}
 </style>
 <script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
-(function(){var V="20261201005634";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+(function(){var V="20261201005940";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
 setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
@@ -1563,7 +1563,7 @@ function monthPayroll(k){
     const plan = e.plans && e.plans[k] != null ? +e.plans[k] : (e.plan_month === k ? (e.base_plan && e.base_plan < e.plan ? e.base_plan : e.plan) : 0);
     const prob = e.probation && e.probation.month === k ? e.probation : null;
     const tg = S.teamBody && S.teamBody.teamGoals && S.teamBody.teamGoals[k], storeSum = rows.reduce((a, r) => a + (+r[2] || 0), 0), teamAdd = tg && storeSum >= tg.goal ? tg.bonus : 0;
-    const pctv = plan ? sales / plan * 100 : null, rate = (prob ? prob.rate : (plan ? tierRate(null, pctv) : 0)) + (plan ? teamAdd : 0), bonus = Math.max(0, sales) * rate / 100;
+    const pctv = plan ? sales / plan * 100 : null, rate = prob ? prob.rate : (plan ? tierRate(null, pctv) + teamAdd : 0), bonus = Math.max(0, sales) * rate / 100;
     let okl = e.fixed ? e.fixed : (e.hourly || 0) * (e.hours || 0); if (e.okl_override && e.okl_override.month === k) okl = e.okl_override.amount;
     out.push({ name: e.name, okl, bonus, rate, pct: pctv, sales, total: okl + bonus });
   });
