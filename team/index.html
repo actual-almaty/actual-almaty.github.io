@@ -164,7 +164,7 @@ body.ny .snow{mix-blend-mode:normal;filter:drop-shadow(0 0 1px rgba(120,140,170,
 @media (prefers-reduced-motion:reduce){.fx{display:none}}
 </style>
 <script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
-(function(){var V="20261130233538";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+(function(){var V="20261201005622";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
 setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
@@ -328,10 +328,12 @@ function monthStats(emp, ym, tiers){
   var base = (plan && emp.base_plan && emp.base_plan<plan) ? emp.base_plan : 0; if(base) plan = base;
   var pct = plan ? sales/plan*100 : null;
   var rate = prob ? prob.rate : (plan ? tierFor(pct,tiers) : null);
+  var tg = S.boot && S.boot.teamGoals && S.boot.teamGoals[ym], storeSum = S.boot && S.boot.store ? (S.boot.store[ym]||0) : 0, teamHit = !!(tg && storeSum>=tg.goal);
+  if(teamHit && rate!=null) rate = rate + tg.bonus;
   var last = days.length?days.map(function(d){return d[0]}).sort().pop():null;
   var forecast=null, forecastPct=null;
   if(last && ym===ymNow()){ var y=+ym.slice(0,4),m=+ym.slice(5,7); var dim=new Date(Date.UTC(y,m,0)).getUTCDate(); var el=+last.slice(8,10); if(el>=3){ forecast=sales/el*dim; forecastPct=plan?forecast/plan*100:null; } }
-  return {prob:prob, fullPlan:fullPlan, added: base?fullPlan-base:0, addedDone: base?Math.max(0,Math.min(sales-base,fullPlan-base)):0, days:days, sales:sales, ret:ret, gross:sales+ret, plan:plan, pct:pct, rate:rate, bonus: rate!=null ? Math.max(0,sales)*rate/100 : null, last:last, workDays:work, avg: work?sales/work:0, best:best, forecast: plan?forecast:null, forecastPct:forecastPct};
+  return {teamGoal:tg||null, storeSum:storeSum, teamHit:teamHit, prob:prob, fullPlan:fullPlan, added: base?fullPlan-base:0, addedDone: base?Math.max(0,Math.min(sales-base,fullPlan-base)):0, days:days, sales:sales, ret:ret, gross:sales+ret, plan:plan, pct:pct, rate:rate, bonus: rate!=null ? Math.max(0,sales)*rate/100 : null, last:last, workDays:work, avg: work?sales/work:0, best:best, forecast: plan?forecast:null, forecastPct:forecastPct};
 }
 
 /* ---------- render ---------- */
@@ -479,6 +481,14 @@ function paydayCard(emp, tiers){
    +'<div class="li2"><span>Барлығы / Итого</span><b class="tot">'+money(bonus+okl)+'</b></div>'
    +'<div class="kz">'+kz+'</div><div class="ru">'+ru+'</div><div class="small" style="margin-top:8px;color:#9a9286">Итог предварительный: окончательно — после сверки возвратов.</div></div>';
 }
+function teamCard(st, formal){
+  if(!st||!st.teamGoal) return "";
+  var g=st.teamGoal, p=Math.min(100,st.storeSum/g.goal*100), left=Math.max(0,g.goal-st.storeSum);
+  return '<div class="card" style="border-color:var(--gold2)"><div class="kicker">Команда мақсаты · цель команды</div>'
+   +'<div class="row" style="margin-top:6px"><div class="mid">'+short(st.storeSum)+' / '+short(g.goal)+'</div><div class="small muted">'+p.toFixed(1)+'%</div></div>'
+   +'<div style="height:8px;border-radius:8px;background:#eee7da;margin-top:8px;overflow:hidden"><i style="display:block;height:100%;width:'+p+'%;background:linear-gradient(90deg,#8c7550,#C2A36B)"></i></div>'
+   +'<div class="small" style="margin-top:8px;line-height:1.5">'+(st.teamHit?'🎉 Команда мақсатқа жетті! Бонусыңа +'+String(g.bonus).replace(".",",")+'% қосылды.<br><span class="muted">Цель команды выполнена — к твоему бонусу +'+String(g.bonus).replace(".",",")+'%.</span>':(formal?'Бутик '+short(g.goal)+' жасаса — әрқайсымызға бонусқа +'+String(g.bonus).replace(".",",")+'%. Тағы '+short(left)+' қалды, бірге жетеміз!':'Бутик '+short(g.goal)+' жасаса — әрқайсымызға бонусқа +'+String(g.bonus).replace(".",",")+'%. Тағы '+short(left)+' қалды, бірге жетеміз!')+'<br><span class="muted">Если магазин сделает '+short(g.goal)+', каждому +'+String(g.bonus).replace(".",",")+'% к бонусу. Осталось '+short(left)+' — вместе дотянем!</span>')+'</div></div>';
+}
 function renderMe(){
   var b=S.boot, emp=S.previewEmp||b.emp, tiers=b.tiers, cur=ymNow();
   var months=[cur, ymPrev(cur)];
@@ -490,6 +500,7 @@ function renderMe(){
   var stCur=monthStats(emp,cur,tiers);
   if(!pd) h+=cheerCard(stCur, !!emp.formal);
   h+=motiCard(emp, stCur, tiers);
+  h+=teamCard(stCur, !!emp.formal);
   h+='<div class="chips">'+months.map(function(m){return '<button class="chip '+(m===S.month?"on":"")+'" data-m="'+m+'">'+cap(monthName(m))+'</button>'}).join("")+'</div>';
   h+=summaryCard(st, monthName(S.month));
   if(st.plan){
@@ -639,7 +650,7 @@ function mergePal(body,ps){
   var by={}; (ps.rows||[]).forEach(function(r){(by[r[0]]=by[r[0]]||[]).push([r[1],r[2],r[3]])});
   var fix=function(e){ if(!e||!e.emp_id) return; var keep=(e.days||[]).filter(function(d){return d[0]<ps.from||d[0]>ps.to}); e.days=keep.concat(by[e.emp_id]||[]).sort(function(a,b){return a[0]<b[0]?-1:1}); };
   (body.team||[]).forEach(fix); fix(body.emp);
-  body.updated=ps.version; body.palomaLive=true;
+  body.updated=ps.version; body.palomaLive=true; body.store=ps.store||{};
 }
 function mergeSales(body,rows){
   var by={}; (rows||[]).forEach(function(r){(by[r[0]]=by[r[0]]||{})[r[1]]=[r[1],+r[2]||0,+r[3]||0]});

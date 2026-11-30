@@ -213,6 +213,7 @@ async function writeTeamSales(call, today) {
     }
   } catch (e) { console.error('Каспи Магазин не посчитан:', e.message); }
   const version = new Date().toISOString();
+  const store = {}; for (const r of rows) store[r[1].slice(0, 7)] = Math.round((store[r[1].slice(0, 7)] || 0) + r[2]);
   const boxes = {};
   for (const [login, k] of Object.entries(keys)) {
     if (login.startsWith('_') || !k.pub) continue;
@@ -221,7 +222,7 @@ async function writeTeamSales(call, today) {
     const ecdh = crypto.createECDH('prime256v1'); ecdh.generateKeys();
     const key = crypto.createHash('sha256').update(ecdh.computeSecret(Buffer.from(k.pub, 'base64'))).digest();
     const iv = crypto.randomBytes(12); const c = crypto.createCipheriv('aes-256-gcm', key, iv);
-    const ct = Buffer.concat([c.update(JSON.stringify(k.role === 'admin' ? { from, to: today, version, rows: mine, purchases, payments, kaspi } : { from, to: today, version, rows: mine }), 'utf8'), c.final(), c.getAuthTag()]);
+    const ct = Buffer.concat([c.update(JSON.stringify(k.role === 'admin' ? { from, to: today, version, rows: mine, store, purchases, payments, kaspi } : { from, to: today, version, rows: mine, store }), 'utf8'), c.final(), c.getAuthTag()]);
     boxes[login] = { epk: ecdh.getPublicKey().toString('base64'), iv: iv.toString('base64'), ct: ct.toString('base64') };
   }
   fs.writeFileSync('team/d/sales.json', JSON.stringify({ version, from, to: today, boxes }));
