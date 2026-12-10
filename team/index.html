@@ -164,7 +164,7 @@ body.ny .snow{mix-blend-mode:normal;filter:drop-shadow(0 0 1px rgba(120,140,170,
 @media (prefers-reduced-motion:reduce){.fx{display:none}}
 </style>
 <script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
-(function(){var V="20261201014233";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+(function(){var V="20261210161357";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
 setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
@@ -492,6 +492,16 @@ function teamCard(st, formal){
 }
 function scheduleCard(emp){
   var sc=S.boot&&S.boot.schedule&&S.boot.schedule[ymNow()]; if(!sc) return "";
+  if(sc.days){
+    var W=["Вс","Пн","Вт","Ср","Чт","Пт","Сб"], now=almatyNow(), keys=[];
+    for(var i=0;i<7;i++){var d=new Date(now.getTime()+i*864e5);var k=d.toISOString().slice(0,10);if(sc.days[k])keys.push(k)}
+    var lbl=function(k,i){var d=new Date(k+"T12:00:00Z");return k.slice(8)+"."+k.slice(5,7)+" "+W[d.getUTCDay()]+(i===0?" · бүгін":"")};
+    var role=function(k){var x=sc.days[k],r=[];if(x.open&&x.open.indexOf(emp.name)===0)r.push("открывает");if(x.close&&x.close.indexOf(emp.name)===0)r.push("закрывает");return r.length?" ("+r.join(", ")+")":""};
+    var h='<div class="card"><div class="kicker">График · ближайшие дни</div><div style="margin-top:8px">';
+    h+=keys.map(function(k,i){var v=sc.days[k][emp.emp_id]||"—";var off=/выходн/.test(v);return '<div class="row" style="padding:5px 0;'+(i===0?'font-weight:700;color:var(--ink)':'')+'"><span>'+lbl(k,i)+'</span><span class="'+(off?'muted':'')+'">'+esc(v+(off?"":role(k)))+'</span></div>'}).join("")+'</div>';
+    h+='<details style="margin-top:8px"><summary class="small" style="cursor:pointer">Вся команда · весь месяц</summary><div style="overflow:auto;margin-top:8px"><table style="width:100%;font-size:12px;border-collapse:collapse"><tr><td></td>'+(sc.people||[]).map(function(p){return '<td style="padding:4px;font-weight:600">'+esc(p.name)+'</td>'}).join("")+'<td style="padding:4px;font-weight:600">Открывает</td><td style="padding:4px;font-weight:600">Закрывает</td></tr>'+Object.keys(sc.days).sort().map(function(k){var x=sc.days[k],td=k===keys[0];return '<tr style="border-top:1px solid #eee;'+(td?'background:#FBF6EC':'')+'"><td style="padding:4px;font-weight:600;white-space:nowrap">'+lbl(k,1)+'</td>'+(sc.people||[]).map(function(p){var v=x[p.emp_id]||"";return '<td style="padding:4px;'+(/выходн/.test(v)?'color:#aaa':'')+'">'+esc(v)+'</td>'}).join("")+'<td style="padding:4px">'+esc(x.open||"")+'</td><td style="padding:4px">'+esc(x.close||"")+'</td></tr>'}).join("")+'</table></div>'+(sc.note?'<div class="small muted" style="margin-top:8px;line-height:1.5">'+esc(sc.note)+'</div>':'')+'</details></div>';
+    return h;
+  }
   var D=["Пн","Вт","Ср","Чт","Пт","Сб","Вс"], today=(almatyNow().getUTCDay()+6)%7;
   var me=(sc.people||[]).filter(function(p){return p.emp_id===emp.emp_id})[0];
   var h='<div class="card"><div class="kicker">График · '+monthName(ymNow())+'</div>';
