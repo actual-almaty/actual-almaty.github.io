@@ -164,7 +164,7 @@ body.ny .snow{mix-blend-mode:normal;filter:drop-shadow(0 0 1px rgba(120,140,170,
 @media (prefers-reduced-motion:reduce){.fx{display:none}}
 </style>
 <script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
-(function(){var V="20261210161357";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+(function(){var V="20261210163203";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
 setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
@@ -281,7 +281,7 @@ function api(action, payload){
         try{ m=await aesOpen(key,box); }catch(e){ return {ok:false,error:"wrong"}; }
         MINE=m; return {ok:true, token:JSON.stringify({l:login,k:hex(key)}), name:m.body.me.name, role:m.body.me.role};
       }
-      if(action==="boot"){ MINE=null; var m2=await openMine(); var meta={}; try{ meta=await getJSON("stock-meta.json"); }catch(e){} var body=JSON.parse(JSON.stringify(m2.body)); body.stockVersion=meta.version||""; body.qtyVersion=""; try{ var sj=await tasksApi("sales"); if(sj.ok) mergeSales(body,sj.rows); }catch(e){} try{ var ps=await openSales(); if(ps) mergePal(body,ps); }catch(e){} return body; }
+      if(action==="boot"){ MINE=null; var m2=await openMine(); var meta={}; try{ meta=await getJSON("stock-meta.json"); }catch(e){} var body=JSON.parse(JSON.stringify(m2.body)); body.stockVersion=meta.version||""; body.qtyVersion=""; try{ var sj=await tasksApi("sales"); if(sj.ok) mergeSales(body,sj.rows); }catch(e){} try{ var ps=await openSales(); if(ps) mergePal(body,ps); }catch(e){} applyAdj(body); return body; }
       if(action==="stock") return await openStock();
       if(action==="qty"){ var mt=await getJSON("stock-meta.json"); if(S.stock && mt.version && mt.version!==S.stock.version) loadStock(); return {ok:false}; }
       if(action==="refresh"){ var st=await openStock(); S.stock={version:st.version,synced:st.synced,rows:st.rows}; LS.set("at_stock",S.stock); idx=null; return {ok:true,version:"",qty:{}}; }
@@ -514,7 +514,7 @@ function renderMe(){
   var months=[cur, ymPrev(cur)];
   if(!S.month||months.indexOf(S.month)<0) S.month=cur;
   var st=monthStats(emp,S.month,tiers);
-  var h=(S.previewEmp?'<button class="chip" id="pvx" style="margin-top:14px">← Назад к команде</button><div class="small muted" style="margin-top:6px">Так кабинет видит сотрудник</div>':'')+'<h1>'+esc(emp.name)+'</h1><div class="muted small">Личный кабинет · данные из Paloma</div>';
+  var h=(S.previewEmp?'<button class="chip" id="pvx" style="margin-top:14px">← Назад к команде</button><div class="small muted" style="margin-top:6px">Так кабинет видит сотрудник</div>':'')+'<h1>'+esc(emp.name)+'</h1><div class="muted small">Личный кабинет · данные из Paloma</div>'+(emp.adj&&emp.adj.length?'<div class="small" style="margin-top:6px;color:#8a6d3b">'+esc((function(){var t=emp.adj.reduce(function(s,a){return s+a.amount},0);return (t>0?'+':'−')+Math.abs(t).toLocaleString('ru-RU')+' ₸ — '+emp.adj[0].note})())+'</div>':'');
   var pd=paydayCard(emp,tiers); if(pd) h+=pd;
   if(isNYGreet()) h+=nyCard(emp);
   var stCur=monthStats(emp,cur,tiers);
@@ -667,6 +667,13 @@ async function openSales(){
   return await aesOpen(key,box);
 }
 /* факт из Paloma (по чекам, кто пробил) заменяет всё за охваченные дни */
+function applyAdj(body){
+  var A=body.salesAdj||[]; if(!A.length) return;
+  var fix=function(e){ if(!e||!e.emp_id) return; A.forEach(function(a){ var sgn=a.to===e.emp_id?1:(a.from===e.emp_id?-1:0); if(!sgn) return;
+    var d=(e.days=e.days||[]).filter(function(x){return x[0]===a.date})[0]; if(!d){d=[a.date,0,0];e.days.push(d);e.days.sort(function(x,y){return x[0]<y[0]?-1:1})}
+    d[1]=Math.round(((+d[1]||0)+sgn*(+a.amount||0))*100)/100; (e.adj=e.adj||[]).push({date:a.date,amount:sgn*a.amount,note:a.note}); }); };
+  (body.team||[]).forEach(fix); fix(body.emp);
+}
 function mergePal(body,ps){
   var by={}; (ps.rows||[]).forEach(function(r){(by[r[0]]=by[r[0]]||[]).push([r[1],r[2],r[3]])});
   var fix=function(e){ if(!e||!e.emp_id) return; var keep=(e.days||[]).filter(function(d){return d[0]<ps.from||d[0]>ps.to}); e.days=keep.concat(by[e.emp_id]||[]).sort(function(a,b){return a[0]<b[0]?-1:1}); };
