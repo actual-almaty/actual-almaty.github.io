@@ -188,7 +188,7 @@ body.ny main:before{content:"";display:block;height:8px;margin:-30px -36px 22px;
 @media (max-width:820px){body.ny main:before{margin:-16px -16px 16px}}
 </style>
 <script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
-(function(){var V="20261210161810";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+(function(){var V="20261210162734";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
 setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
@@ -1201,7 +1201,7 @@ let confirmDel = null;
 /* ========== расчёты ========== */
 function curGoals(k){ k = k || monthKey(today()); const g = S.data.goals || {}; return (g.months && g.months[k]) || {}; }
 const inMonth = (d, k) => (d || "").slice(0,7) === k;
-function empName(id){ return S.data.employees.find(e => e.id === id)?.name || "—"; }
+function empName(id){ return S.data.employees.find(e => e.id === id)?.name || ((S.teamBody && S.teamBody.team) || []).find(e => e.emp_id === id)?.name || "—"; }
 const lastDay = k => monthDays(k).slice(-1)[0];
 function empRange(empId, from, to){
   const daily = S.data.empSales.filter(x => x.day && x.employeeId === empId && x.day >= from && x.day <= to);
