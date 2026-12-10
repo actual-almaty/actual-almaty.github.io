@@ -188,7 +188,7 @@ body.ny main:before{content:"";display:block;height:8px;margin:-30px -36px 22px;
 @media (max-width:820px){body.ny main:before{margin:-16px -16px 16px}}
 </style>
 <script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
-(function(){var V="20261210161357";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+(function(){var V="20261210161810";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
 setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
@@ -2087,7 +2087,24 @@ function vReturns(from, to, pr){
 
 /* ========== план продаж ========== */
 const DOW_FULL = ["понедельник","вторник","среда","четверг","пятница","суббота","воскресенье"];
-const planOf = k => S.data.plans.find(x => x.id === k) || null;
+const planOf = k => S.data.plans.find(x => x.id === k) || synthPlan(k);
+/* План месяца из личных планов и графика по датам (если в базе плана нет): личный план делится по дням пропорционально часам смены */
+function synthPlan(k){
+  const sc = S.teamBody && S.teamBody.schedule && S.teamBody.schedule[k]; const bp = S.basePlans || {};
+  if (!sc || !sc.days) return null;
+  if (S._sp && S._sp.k === k && S._sp.v === S.teamBody) return S._sp.pl;
+  const hrs = t => { t = String(t || ""); if (/выходн/i.test(t)) return 0; const m = t.match(/(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})/); if (m) return Math.max(0, (+m[3] + m[4]/60) - (+m[1] + m[2]/60)); return /до\s*22/.test(t) ? 6 : 0; };
+  const days = {}, monthly = {}; let total = 0;
+  const ks = Object.keys(sc.days).filter(d => d.slice(0,7) === k).sort();
+  for (const id of Object.keys(bp)){
+    const plan = bp[id].plans && +bp[id].plans[k]; if (!plan) continue;
+    const h = ks.map(d => hrs(sc.days[d][id])), H = h.reduce((a, b) => a + b, 0); if (!H) continue;
+    monthly[id] = {total: plan}; total += plan;
+    ks.forEach((d, i) => { if (!h[i]) return; const v = Math.round(plan * h[i] / H); days[d] ??= {total: 0, emp: {}}; days[d].emp[id] = v; days[d].total += v; });
+  }
+  const pl = total ? {id: k, total, days, monthly, synth: true} : null;
+  S._sp = {k, v: S.teamBody, pl}; return pl;
+}
 const BONUS_SCALE = [[0,0],[60,0.5],[70,1],[80,2],[100,3],[120,4],[130,4.5]]; /* шкала с 11.11.2026 */
 function tierRate(pl, pct){ const t = BONUS_SCALE; let r = t[0][1]; for (const [th, rt] of t) if (pct >= th) r = rt; return r; }
 function tierCls(pl, pct){ const t = BONUS_SCALE; const top = t[t.length-1][0]; return pct >= top ? "t3" : pct >= 100 ? "t2" : pct >= 80 ? "t1" : "t0"; }
