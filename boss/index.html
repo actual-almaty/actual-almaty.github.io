@@ -188,7 +188,7 @@ body.ny main:before{content:"";display:block;height:8px;margin:-30px -36px 22px;
 @media (max-width:820px){body.ny main:before{margin:-16px -16px 16px}}
 </style>
 <script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
-(function(){var V="20261201014233";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+(function(){var V="20261210142446";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
 setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
@@ -815,6 +815,7 @@ document.addEventListener("visibilitychange",function(){if(!document.hidden&&loc
 /* ========== базовое ========== */
 const SRV = "Paloma";
 const ICONS = {
+  goods:'<svg viewBox="0 0 24 24"><path d="M8 3l-5 3 2 4 2-1v12h10V9l2 1 2-4-5-3c0 1.7-1.3 3-3 3S8 4.7 8 3z"/></svg>',
   kaspi:'<svg viewBox="0 0 24 24"><path d="M4 7h16l-1.4 10.5a2 2 0 0 1-2 1.5H7.4a2 2 0 0 1-2-1.5z"/><path d="M9 7V5.5a3 3 0 0 1 6 0V7"/></svg>',
   office:'<svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="3" rx="1"/><path d="M5 14v6M19 14v6"/><circle cx="12" cy="5.5" r="2.5"/><path d="M8 11c0-2.2 1.8-3.5 4-3.5s4 1.3 4 3.5"/></svg>',
   home:'<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',
@@ -827,7 +828,7 @@ const ICONS = {
   ai:'<svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>'
 };
 const VIEWS = [
-  ["home","Главная"],["plan","План"],["sales","Продажи"],["stock","Склад"],["team","Команда"],
+  ["home","Главная"],["plan","План"],["sales","Продажи"],["stock","Склад"],["goods","Товар"],["team","Команда"],
   ["money","Финансы"],["channels","Каналы"],["kaspi","Kaspi"],["office","Офис"]
 ];
 const TASKS_LINK = `<a href="../team/#tasks" onclick="try{sessionStorage.setItem('from_boss','1')}catch(e){}"><svg viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="18" rx="2.5"/><path d="M8.5 11l2.5 2.5 4.5-4.5M8.5 17h7"/></svg><span>Задачи</span></a>`;
@@ -1262,7 +1263,7 @@ function render(){
   if (S.view === "office" && window.officeView) {
     if (document.getElementById("office")) window.officePaint();
     else { $("#view").innerHTML = window.officeView(); window.officeMount(); }
-  } else $("#view").innerHTML = ({plan: vPlan, home: vHome, sales: vSales, stock: vStock, team: vTeam, money: vMoney, channels: vChannels, kaspi: vKaspi, ai: vAI}[S.view] || vHome)();
+  } else $("#view").innerHTML = ({plan: vPlan, home: vHome, sales: vSales, stock: vStock, goods: vGoods, team: vTeam, money: vMoney, channels: vChannels, kaspi: vKaspi, ai: vAI}[S.view] || vHome)();
   if (keepId && document.getElementById(keepId)){ const el = document.getElementById(keepId); el.focus(); try{ el.setSelectionRange(sel, sel); }catch(e){} }
 }
 function header(title, extra){
@@ -1616,6 +1617,146 @@ function monthResultCard(k){
     ${line("= Итог месяца", money(res), res < 0 ? "down" : "up", true)}
   </div><div class="note">Считается по деньгам: сколько пришло по чекам и сколько ушло на закуп, зарплату, аренду и коммуналку. Закуп — сумма проведённых поступлений товара в Paloma за месяц. Зарплата — оклад + бонус по личному плану (как в приложении сотрудников); SMM и другие сотрудники вне Paloma — внесите как расход «Зарплаты». Обновляется каждые 15 минут.</div></div>`;
 }
+/* ========== Товар: анализ ассортимента за год и закуп на следующий ========== */
+const GOODS_SEASON = {winter:/пуховик|зимн|пальто|ботинк|шапк|головн|перчат|шарф/i, summer:/шорт|плав|шлеп|шлёп|лён|лен\b/i};
+function goodsMonths(y){
+  const t = iso(today()), out = [];
+  for (let m = 1; m <= 12; m++){
+    const from = `${y}-${String(m).padStart(2,"0")}-01`; if (from > t) break;
+    const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0,10);
+    out.push({k: from.slice(0,7), from, to: last < t ? last : t, past: last < t});
+  }
+  return out;
+}
+async function loadGoods(force){
+  if (!S.mcp || S.goodsLoading) return;
+  const y = S.goodsYear || today().getFullYear();
+  S.goodsLoading = true; S.goodsErr = null; S.goodsDone = 0; render();
+  try {
+    const ms = goodsMonths(y), cats = {}, models = {}, monthTot = {};
+    const optFor = m => ({cache: m.past && !force ? {staleTime: 7*24*3600e3, gcTime: 30*24*3600e3} : {staleTime: 30*60e3, gcTime: 24*3600e3, refresh: !!force}});
+    const C = id => cats[id] ??= {id, name: "", q: 0, net: 0, ls: 0, cost: 0, sq: 0, sc: 0, months: {}};
+    for (const m of ms){
+      const o = optFor(m);
+      const [a, b, c] = await Promise.all([
+        S.mcp.callTool(SRV, "query_metrics", {metrics: ["quantity","net"], group_by: ["category"], date_from: m.from, date_to: m.to, top: 100}, o),
+        S.mcp.callTool(SRV, "query_finance_metrics", {metrics: ["ledger_sales","cost_of_sales"], group_by: ["category"], date_from: m.from, date_to: m.to, top: 100}, o).catch(() => null),
+        S.mcp.callTool(SRV, "query_metrics", {metrics: ["quantity","net"], group_by: ["item_group"], date_from: m.from, date_to: m.to, top: 150, sort: "net:desc"}, o)
+      ]);
+      for (const r of (a.payload?.sections?.[0]?.rows || [])){
+        const d = r.dims.category || {}, x = C(String(d.id)); x.name = d.name || "Без категории";
+        const q = num(r.values.quantity), n = num(r.values.net); x.q += q; x.net += n; x.months[m.k] = (x.months[m.k] || 0) + n;
+        monthTot[m.k] = (monthTot[m.k] || 0) + n;
+      }
+      for (const r of (b?.payload?.sections?.[0]?.rows || [])){
+        const d = r.dims.category || {}, x = C(String(d.id)); x.name = x.name || d.name || "Без категории";
+        x.ls += num(r.values.ledger_sales); x.cost += num(r.values.cost_of_sales);
+      }
+      for (const r of (c.payload?.sections?.[0]?.rows || [])){
+        const g = r.dims.item_group || {}; if (!g.name || /пакет/i.test(g.name)) continue;
+        const x = models[g.name] ??= {name: g.name, q: 0, net: 0, sq: 0, sc: 0}; x.q += num(r.values.quantity); x.net += num(r.values.net);
+      }
+      S.goodsDone++; render();
+    }
+    const so = {cache: {staleTime: 30*60e3, gcTime: 24*3600e3, refresh: !!force}}, td = iso(today());
+    const [st, sg] = await Promise.all([
+      S.mcp.callTool(SRV, "query_metrics", {metrics: ["stock_quantity","stock_cost"], group_by: ["category"], date_from: td, date_to: td, top: 100}, so),
+      S.mcp.callTool(SRV, "query_metrics", {metrics: ["stock_quantity","stock_cost"], group_by: ["item_group"], date_from: td, date_to: td, top: 200, sort: "stock_cost:desc"}, so)
+    ]);
+    for (const r of (st.payload?.sections?.[0]?.rows || [])){
+      const d = r.dims.category || {}, x = C(String(d.id)); x.name = x.name || d.name || "Без категории";
+      x.sq += num(r.values.stock_quantity); x.sc += num(r.values.stock_cost);
+    }
+    for (const r of (sg.payload?.sections?.[0]?.rows || [])){
+      const g = r.dims.item_group || {}; if (!g.name || /пакет/i.test(g.name)) continue;
+      const x = models[g.name] ??= {name: g.name, q: 0, net: 0, sq: 0, sc: 0}; x.sq += num(r.values.stock_quantity); x.sc += num(r.values.stock_cost);
+    }
+    const first = ms.find(m => monthTot[m.k] > 0);
+    const days = first ? Math.max(1, Math.round((today() - new Date(first.from + "T00:00:00")) / 864e5) + 1) : 0;
+    S.goods = {y, cats: Object.values(cats), models: Object.values(models), monthTot, first: first && first.from, days, at: new Date()};
+  } catch(e){ S.goodsErr = e; }
+  S.goodsLoading = false; render();
+}
+function goodsStatus(cover, name){
+  const seas = GOODS_SEASON.summer.test(name) ? "лето" : "";
+  if (cover < 75) return {k: 4, t: "Добирать", cls: "green", w: 1.25, seas};
+  if (cover < 130) return {k: 3, t: "Норма", cls: "", w: 1, seas};
+  if (cover < 200) return {k: 2, t: "Притормозить", cls: "", w: 0.6, seas};
+  return {k: 1, t: seas ? "Ждать сезон" : "Не закупать · распродать", cls: "red", w: 0.25, seas};
+}
+function vGoods(){
+  const y = S.goodsYear || (S.goodsYear = today().getFullYear());
+  if (S.mcp && !S.goods && !S.goodsLoading && !S.goodsErr) setTimeout(() => loadGoods(), 0);
+  const G = S.goods && S.goods.y === y ? S.goods : null;
+  const yearSel = `<div class="seg">${[2026, 2027].filter(v => v <= today().getFullYear()).map(v => `<button data-act="gyear" data-y="${v}" class="${v===y?"on":""}">${v}</button>`).join("")}</div><button class="btn" data-act="greload">Обновить</button>`;
+  const head = header("Товар · анализ " + y, yearSel) + noMcp();
+  if (S.goodsErr) return head + `<div class="err">Не удалось получить данные Paloma: ${esc(S.goodsErr.message || S.goodsErr)}</div>`;
+  if (!G) return head + `<div class="card"><h3>Собираю продажи, себестоимость и остатки по категориям…</h3><div class="note">Месяцев обработано: ${S.goodsDone || 0} из ${goodsMonths(y).length}</div><div class="bar"><i style="width:${Math.round((S.goodsDone||0)/Math.max(1,goodsMonths(y).length)*100)}%"></i></div></div>`;
+  const D = G.days || 1;
+  const rows = G.cats.filter(c => c.q || c.sq).map(c => {
+    const marg = c.ls ? (1 - c.cost / c.ls) * 100 : null, gp = c.ls - c.cost;
+    const cover = c.q > 0 ? c.sq / (c.q / D) : (c.sq ? 9999 : 0);
+    const st = goodsStatus(cover, c.name);
+    return {...c, marg, gp, cover, st};
+  }).sort((a, b) => b.net - a.net);
+  const tot = rows.reduce((a, r) => (a.q += r.q, a.net += r.net, a.ls += r.ls, a.cost += r.cost, a.sq += r.sq, a.sc += r.sc, a), {q:0,net:0,ls:0,cost:0,sq:0,sc:0});
+  const frozen = rows.filter(r => r.st.k === 1).reduce((a, r) => a + r.sc, 0);
+  const noCat = rows.find(r => r.id === "null");
+  const mgn = tot.ls ? (1 - tot.cost / tot.ls) * 100 : 0;
+  const monthlyCost = tot.cost / D * 30.4;
+  if (S.goodsBudget == null) S.goodsBudget = Math.round(monthlyCost / 1e5) * 1e5;
+  const B = S.goodsBudget;
+  const wRows = rows.filter(r => r.id !== "null" && r.gp > 0);
+  const wSum = wRows.reduce((a, r) => a + r.gp * r.st.w, 0) || 1;
+  const fmtD = d => d >= 999 ? "> года" : Math.round(d) + " дн.";
+  const mk = Object.keys(G.monthTot).sort(), mMax = Math.max(1, ...Object.values(G.monthTot));
+  const topM = G.models.filter(m => m.q > 0).sort((a, b) => b.net - a.net).slice(0, 15);
+  const dead = G.models.filter(m => m.sc > 0 && m.q <= 1).sort((a, b) => b.sc - a.sc).slice(0, 15);
+  const fast = rows.filter(r => r.st.k === 4 && r.id !== "null").slice(0, 5).map(r => r.name);
+  const slow = rows.filter(r => r.st.k === 1 && !r.st.seas && r.id !== "null").sort((a, b) => b.sc - a.sc).slice(0, 5).map(r => r.name);
+  return head + `
+  <div class="grid k4">
+    ${kpi("Продано за " + y, shortMoney(tot.net), `${tot.q.toLocaleString("ru-RU")} шт · с ${G.first ? new Date(G.first).toLocaleDateString("ru-RU",{day:"numeric",month:"long"}) : "—"}`)}
+    ${kpi("Валовая маржа", mgn.toFixed(0) + "%", "выручка минус себестоимость")}
+    ${kpi("На складе по себестоимости", shortMoney(tot.sc), `запас ≈ ${fmtD(tot.sc / Math.max(1, tot.cost / D))}`)}
+    ${kpi("Заморожено в медленном товаре", shortMoney(frozen), "категории с запасом > 200 дней", frozen > 0 ? "warn" : "")}
+  </div>
+  ${G.days < 200 ? `<div class="note mt">В Paloma продажи ${y} года есть с ${G.first ? new Date(G.first).toLocaleDateString("ru-RU",{day:"numeric",month:"long"}) : "—"} (${D} дн.) — это осенне-зимний сезон. Летние категории оцениваются по итогам весны–лета ${y+1}: раздел пополняется сам.</div>` : ""}
+  <div class="card mt"><h3>Главное</h3><div class="list">
+    ${fast.length ? `<div class="row"><div class="nm"><span class="pill green">Добирать объёмом</span> ${esc(fast.join(", "))}</div></div>` : ""}
+    ${slow.length ? `<div class="row"><div class="nm"><span class="pill red">Не закупать, распродать</span> ${esc(slow.join(", "))}</div></div>` : ""}
+    ${noCat && noCat.net > tot.net * 0.05 ? `<div class="row"><div class="nm"><span class="pill">Навести порядок</span> ${Math.round(noCat.net / tot.net * 100)}% продаж — товары без категории в Paloma. Проставьте категорию, и анализ станет точнее.</div></div>` : ""}
+  </div></div>
+  <div class="card mt"><h3>Категории · что продаётся объёмом</h3>
+    <div class="tbl"><table><thead><tr><th>Категория</th><th class="n">Продано, шт</th><th class="n">Выручка</th><th class="n">Доля</th><th class="n">Маржа</th><th class="n">Вал. прибыль</th><th class="n">Остаток, шт</th><th class="n">Остаток, себест.</th><th class="n">Запас</th><th>Решение</th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td>${esc(r.name)}${r.st.seas ? ` <span class="muted">· ${r.st.seas}</span>` : ""}</td><td class="n">${r.q}</td><td class="n">${money(r.net)}</td><td class="n">${(r.net / tot.net * 100).toFixed(1)}%</td><td class="n ${r.marg != null && r.marg < 45 ? "down" : ""}">${r.marg == null ? "—" : r.marg.toFixed(0) + "%"}</td><td class="n">${money(r.gp)}</td><td class="n">${r.sq}</td><td class="n">${money(r.sc)}</td><td class="n">${r.q ? fmtD(r.cover) : "нет продаж"}</td><td><span class="pill ${r.st.cls}">${r.st.t}</span></td></tr>`).join("")}
+    </tbody></table></div>
+    <div class="note">Запас — на сколько дней хватит остатка при текущем темпе продаж. До 75 дней — товар уходит быстро, добирать; 75–130 — норма; 130–200 — притормозить; больше 200 — деньги заморожены. В «Аксессуары» входят пакеты.</div>
+  </div>
+  <div class="grid k2 mt">
+    <div class="card"><h3>Закуп на месяц · как распределить</h3>
+      <div class="row"><div class="nm">Бюджет закупа в месяц</div><div class="rt"><input class="in" type="number" step="100000" min="0" data-act="gbudget" value="${B}" style="width:150px;text-align:right"></div></div>
+      <div class="note" style="margin:4px 0 10px">По умолчанию — сколько товара по себестоимости вы продаёте в месяц (${money(monthlyCost)}): столько нужно докупать, чтобы склад не пустел и не рос.</div>
+      <div class="tbl"><table><thead><tr><th>Категория</th><th class="n">Доля</th><th class="n">Сумма</th></tr></thead><tbody>
+      ${wRows.map(r => ({r, p: r.gp * r.st.w / wSum})).sort((a, b) => b.p - a.p).filter(x => x.p >= 0.005).map(x => `<tr><td>${esc(x.r.name)}</td><td class="n">${(x.p * 100).toFixed(0)}%</td><td class="n">${money(B * x.p)}</td></tr>`).join("")}
+      </tbody></table></div>
+      <div class="note">Доля = валовая прибыль категории × скорость продаж: быстрые категории получают больше, медленные — меньше, пока не распродадутся. Сезонные считайте к своему сезону.</div>
+    </div>
+    <div class="card"><h3>Продажи по месяцам</h3>
+      ${mk.filter(k => G.monthTot[k] > 0).map(k => `<div class="row"><div class="nm">${monthLabel(k)}</div><div class="rt">${money(G.monthTot[k])}</div></div><div class="bar" style="margin-top:2px"><i style="width:${Math.round(G.monthTot[k] / mMax * 100)}%"></i></div>`).join("") || `<div class="note">Нет продаж</div>`}
+    </div>
+  </div>
+  <div class="grid k2 mt">
+    <div class="card"><h3>Топ-15 моделей по выручке</h3><div class="tbl"><table><thead><tr><th>Модель / группа</th><th class="n">Шт</th><th class="n">Выручка</th><th class="n">Остаток</th></tr></thead><tbody>
+      ${topM.map(m => `<tr><td>${esc(m.name)}</td><td class="n">${m.q}</td><td class="n">${money(m.net)}</td><td class="n ${m.sq <= 3 ? "down" : ""}">${m.sq}</td></tr>`).join("")}
+    </tbody></table></div><div class="note">Красный остаток — модель почти закончилась, проверьте дозаказ.</div></div>
+    <div class="card"><h3>Лежат без продаж</h3><div class="tbl"><table><thead><tr><th>Модель / группа</th><th class="n">Продано</th><th class="n">Остаток</th><th class="n">Себест.</th></tr></thead><tbody>
+      ${dead.map(m => `<tr><td>${esc(m.name)}</td><td class="n">${m.q}</td><td class="n">${m.sq}</td><td class="n">${money(m.sc)}</td></tr>`).join("") || `<tr><td colspan="4" class="muted">Нет</td></tr>`}
+    </tbody></table></div><div class="note">Кандидаты в акцию, комплект или выкладку на видное место.</div></div>
+  </div>
+  <div class="note mt">Источник — Paloma: чеки (штуки, выручка), складской учёт (себестоимость), остатки на сегодня. Обновлено ${G.at.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})}.</div>`;
+}
+
 function vMoney(){
   const k = S.financeMonth;
   const rev = netOf("fGp", S.financeMonth === monthKey(today())), gp = sumRows(S.paloma.fGp);
@@ -2128,6 +2269,8 @@ document.addEventListener("click", async ev => {
   const a = el.dataset.act;
   if (a === "period"){ S.period = el.dataset.p; setupWatches(); render(); }
   if (a === "kaspiReload"){ loadKaspi(true); return; }
+  if (a === "gyear"){ S.goodsYear = +el.dataset.y; S.goods = null; S.goodsErr = null; loadGoods(); return; }
+  if (a === "greload"){ S.goods = null; S.goodsErr = null; loadGoods(true); return; }
   else if (a === "form"){ ev.preventDefault(); openForm(el.dataset.col, el.dataset.id); }
   else if (a === "close") closeModal();
   else if (a === "del"){
@@ -2160,6 +2303,7 @@ document.addEventListener("change", ev => {
   const a = ev.target.dataset.act; if (!a || !ev.target.value) return;
   if (a === "finmonth"){ S.financeMonth = ev.target.value; setupFinanceWatches(); render(); }
   if (a === "chmonth"){ S.channelMonth = ev.target.value; render(); }
+  if (a === "gbudget"){ S.goodsBudget = Math.max(0, num(ev.target.value)); render(); }
   if (a === "planmonth"){ S.planMonth = ev.target.value; render(); }
   if (a === "tfrom"){ S.teamFrom = ev.target.value; if (S.teamTo < S.teamFrom) S.teamTo = S.teamFrom; render(); }
   if (a === "tto"){ S.teamTo = ev.target.value; if (S.teamTo < S.teamFrom) S.teamFrom = S.teamTo; render(); }
