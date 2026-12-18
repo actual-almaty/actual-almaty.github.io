@@ -1465,7 +1465,7 @@ function vSales(){
     <div class="card"><h3>Товары ${r.label}
       <span class="seg">${[["salesum","Выручка"],["profit","Прибыль"],["quantity","Штуки"],["margin","Маржа"]].map(([k,l])=>`<button data-act="ssort" data-s="${k}" class="${sort===k?"on":""}">${l}</button>`).join("")}</span></h3>
       <div class="tbl"><table><thead><tr><th>Модель · размеры</th><th class="n">Шт</th><th class="n">Выручка</th><th class="n">Прибыль</th><th class="n">Маржа</th></tr></thead><tbody>
-      ${sorted.slice(0,60).map(g=>{ const m = pct(g.profit,g.salesum); return `<tr><td><b>${esc(g.model)}</b><div class="muted small">${g.items.map(v=>esc(v.variant||"без размера")+(v.quantity>1?" ×"+v.quantity:"")).join(" · ")}</div></td><td class="n">${g.quantity}</td><td class="n">${money(g.salesum)}</td><td class="n ${g.profit<0?"down":""}">${money(g.profit)}</td><td class="n">${g.noCost?'<span class="pill">нет с/с</span>':(m==null?"—":m.toFixed(0)+"%")}</td></tr>`; }).join("") || `<tr><td colspan="5" class="empty">${S.paloma.items?"Продаж нет":"Загрузка…"}</td></tr>`}
+      ${sorted.slice(0,60).map(g=>{ const m = pct(g.profit,g.salesum); return `<tr><td><b>${esc(g.model)}</b>${sizeLines(g)}</td><td class="n">${g.quantity}</td><td class="n">${money(g.salesum)}</td><td class="n ${g.profit<0?"down":""}">${money(g.profit)}</td><td class="n">${g.noCost?'<span class="pill">нет с/с</span>':(m==null?"—":m.toFixed(0)+"%")}</td></tr>`; }).join("") || `<tr><td colspan="5" class="empty">${S.paloma.items?"Продаж нет":"Загрузка…"}</td></tr>`}
       </tbody></table></div>
       <div class="toolbar mt"><button class="btn" data-act="salesxls" ${rows.length?"":"disabled"}>Выгрузить в Excel продажи</button></div>
       <div class="note">Размеры и цвета одной модели собраны в одну строку. Моделей: ${sorted.length}, позиций: ${rows.length}${rows.length>=200?" (Paloma отдаёт до 200 позиций за запрос)":""}${sorted.length>60?", на экране первые 60 — все есть в Excel":""}. Источник — складской учёт Paloma.</div>
@@ -1492,6 +1492,20 @@ function splitModel(name){
 }
 const SIZE_ORDER = ["XXS","XS","S","M","L","XL","XXL","XXXL","4XL","5XL"];
 function sizeRank(v){ const w = String(v).split(/\s+/); for (let i = w.length-1; i >= 0; i--){ const k = SIZE_ORDER.indexOf(w[i].toUpperCase()); if (k >= 0) return 100+k; const n = parseInt(w[i]); if (/^\d{2}/.test(w[i]) && n >= 20) return n; } return 999; }
+function splitVariant(v){
+  let t = String(v||"").trim().split(/\s+/).filter(Boolean); if (!t.length) return {color: "", size: ""};
+  const isS = w => SIZE_RE.test(w) || /^\d{2}-\d{2}$/.test(w);
+  let size = "";
+  if (isS(t[0]) && /[A-Za-z]/.test(t[0]) && t.length > 1 && !isS(t[t.length-1])) size = t.shift();
+  else if (isS(t[t.length-1])) { size = t.pop(); if (t[t.length-1] === "/" && t.length > 1 && isS(t[t.length-2])) { t.pop(); size = t.pop() + " / " + size; } }
+  const color = t.join(" ").replace(/\s+\d{1,2}$/,"").replace(/\s*\/\s*/g," / ").replace(/^\/\s*|\s*\/$/g,"").trim();
+  return {color, size};
+}
+function sizeLines(g){
+  const by = new Map();
+  g.items.forEach(v => { const {color, size} = splitVariant(v.variant); const k = color || ""; if (!by.has(k)) by.set(k, []); by.get(k).push({size: size || "—", q: num(v.quantity)}); });
+  return [...by.entries()].map(([c, arr]) => `<div class="small" style="margin-top:4px;line-height:1.9">${c ? `<span class="muted">${esc(c)}:</span> ` : ""}${arr.map(a => `<span style="display:inline-block;border:1px solid var(--line);border-radius:8px;padding:0 7px;margin:0 3px 0 0;white-space:nowrap"><b>${esc(a.size)}</b> — ${a.q} шт</span>`).join("")}</div>`).join("");
+}
 function salesModels(rows, sort){
   const m = new Map();
   rows.forEach(x => { const {model, variant} = splitModel(x.group_name);
@@ -1511,14 +1525,14 @@ async function exportSalesXls(){
   const mg = (p,s) => { const v = pct(p,s); return v==null ? "" : Math.round(v); };
   const head = [["ACTUAL · продажи " + (r.from===r.to ? r.from : r.from + " — " + r.to)], []];
   const a1 = head.concat([["Модель","Размеры и цвета","Шт","Выручка, ₸","Себестоимость, ₸","Прибыль, ₸","Маржа, %"]],
-    groups.map(g => [g.model, g.items.map(v=>(v.variant||"—")+(v.quantity>1?" ×"+v.quantity:"")).join(", "), g.quantity, R(g.salesum), R(g.costsum), R(g.profit), mg(g.profit,g.salesum)]));
+    groups.map(g => [g.model, g.items.map(v=>{ const sv = splitVariant(v.variant); return (sv.color?sv.color+" ":"")+(sv.size||"—")+" — "+num(v.quantity)+" шт"; }).join(", "), g.quantity, R(g.salesum), R(g.costsum), R(g.profit), mg(g.profit,g.salesum)]));
   const T = groups.reduce((a,g)=>({q:a.q+g.quantity,s:a.s+g.salesum,c:a.c+g.costsum,p:a.p+g.profit}),{q:0,s:0,c:0,p:0});
   a1.push([], ["Итого","",T.q,R(T.s),R(T.c),R(T.p),mg(T.p,T.s)]);
-  const a2 = head.concat([["Модель","Размер / цвет","Товар в Paloma","Шт","Выручка, ₸","Себестоимость, ₸","Прибыль, ₸"]]);
-  groups.forEach(g => g.items.forEach(v => a2.push([g.model, v.variant, v.group_name, num(v.quantity), R(v.salesum), R(v.costsum), R(v.profit)])));
+  const a2 = head.concat([["Модель","Цвет","Размер","Шт","Выручка, ₸","Себестоимость, ₸","Прибыль, ₸","Товар в Paloma"]]);
+  groups.forEach(g => g.items.forEach(v => { const sv = splitVariant(v.variant); a2.push([g.model, sv.color, sv.size, num(v.quantity), R(v.salesum), R(v.costsum), R(v.profit), v.group_name]); }));
   const wb = XLSX.utils.book_new();
   const s1 = XLSX.utils.aoa_to_sheet(a1); s1["!cols"] = [{wch:34},{wch:44},{wch:6},{wch:13},{wch:15},{wch:13},{wch:9}];
-  const s2 = XLSX.utils.aoa_to_sheet(a2); s2["!cols"] = [{wch:34},{wch:22},{wch:44},{wch:6},{wch:13},{wch:15},{wch:13}];
+  const s2 = XLSX.utils.aoa_to_sheet(a2); s2["!cols"] = [{wch:30},{wch:18},{wch:10},{wch:6},{wch:13},{wch:15},{wch:13},{wch:44}];
   XLSX.utils.book_append_sheet(wb, s1, "По моделям");
   XLSX.utils.book_append_sheet(wb, s2, "По размерам");
   XLSX.writeFile(wb, "ACTUAL продажи " + (r.from===r.to ? r.from : r.from + "_" + r.to) + ".xlsx");
