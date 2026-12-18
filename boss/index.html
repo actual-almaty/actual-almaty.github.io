@@ -2174,7 +2174,7 @@ function finesOf(e, from, to){
   return (S.data.fines || []).filter(f => f.date >= from && f.date <= to && (e.id ? f.employeeId === e.id : fineName(f).trim().toLowerCase() === String(e.name||"").trim().toLowerCase())).reduce((a,f) => a + num(f.amount), 0);
 }
 function fineStrip(list, cols){
-  return (list || []).map(f => `<tr><td colspan="${cols}" style="background:#FDECEA;color:#B42318;border-left:4px solid #D92D20;font-weight:600;padding:8px 12px">⚠ ШТРАФ −${money(f.amount)} · ${fmtDate(f.date)} · ${esc(f.note || "")}</td></tr>`).join("");
+  return (list || []).map(f => `<tr><td colspan="${cols}" style="background:#FDECEA;color:#B42318;border-left:4px solid #D92D20;font-weight:600;padding:8px 12px">⚠ ПРЕДУПРЕЖДЕНИЕ И ШТРАФ −${money(f.amount)} · ${fmtDate(f.date)} · ${esc(f.note || "")}</td></tr>`).join("");
 }
 function vFines(from, to){
   const list = (S.data.fines || []).filter(f => f.date >= from && f.date <= to).sort((a,b)=>b.date.localeCompare(a.date) || fineName(a).localeCompare(fineName(b),"ru"));

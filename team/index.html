@@ -677,11 +677,11 @@ async function openFines(){
   var o=await aesOpen(key,box); return o.fines||[];
 }
 function finesCard(emp){
-  if(S.fines===undefined){ S.fines=null; openFines().then(function(x){S.fines=x||[];if(S.tab!=="stock"&&S.tab!=="tasks")render()}).catch(function(){S.fines=[]}); return ""; }
-  var L=(S.fines||[]).filter(function(f){return f.emp===emp.emp_id}).sort(function(a,b){return a.date<b.date?1:-1}); if(!L.length) return "";
+  if(S.fines===undefined){ S.fines=null; openFines().then(function(x){S.fines=x||[];if(S.tab!=="stock"&&S.tab!=="tasks")render()}).catch(function(){S.fines=undefined}); return ""; }
+  var adm=S.boot&&S.boot.me&&S.boot.me.role==="admin"; var L=(S.fines||[]).filter(function(f){return !adm||f.emp===emp.emp_id||f.name===emp.name}).sort(function(a,b){return a.date<b.date?1:-1}); if(!L.length) return "";
   var MN=["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
   var dd=function(d){var p=d.split("-");return (+p[2])+" "+MN[+p[1]-1]};
-  return L.map(function(f){return '<div style="margin-top:14px;background:#FDECEA;border-left:5px solid #D92D20;border-radius:12px;padding:12px 14px;color:#B42318"><div style="font-weight:800;font-size:15px;letter-spacing:.02em">⚠ ШТРАФ −'+Number(f.amount).toLocaleString("ru-RU")+' ₸ · '+dd(f.date)+'</div><div style="font-size:13.5px;margin-top:4px;line-height:1.45">'+esc(f.note||"")+'</div><div style="font-size:12px;margin-top:6px;opacity:.85">Вычитается из зарплаты за месяц. Пожалуйста, не допускайте повторения.</div></div>'}).join("");
+  return L.map(function(f){return '<div style="margin-top:14px;background:#FDECEA;border-left:5px solid #D92D20;border-radius:12px;padding:12px 14px;color:#B42318"><div style="font-weight:800;font-size:15px;letter-spacing:.02em">⚠ ПРЕДУПРЕЖДЕНИЕ И ШТРАФ −'+Number(f.amount).toLocaleString("ru-RU")+' ₸ · '+dd(f.date)+'</div><div style="font-size:13.5px;margin-top:4px;line-height:1.45">'+esc(f.note||"")+'</div><div style="font-size:12px;margin-top:6px;opacity:.85">Вычитается из зарплаты за месяц. Пожалуйста, не допускайте повторения.</div></div>'}).join("");
 }
 /* факт из Paloma (по чекам, кто пробил) заменяет всё за охваченные дни */
 function applyAdj(body){
