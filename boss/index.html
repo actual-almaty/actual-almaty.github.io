@@ -2194,9 +2194,8 @@ async function seedFines(){
     // Алихан 17.12: по графику выходной, но вышел примерно с 13:30 до 22:00 — отмечаем доп. смену
     const ali = tsEmps().find(e => /алихан|alikhan/i.test(e.name || ""));
     if (ali && !attOf(ali.id, D)) await S.db.collection("attendance").doc(`${D}_${ali.id}`).set({date: D, employeeId: ali.id, status: "extra", start: "13:30", end: "22:00", note: "Не по графику: вышел около 13:30, был до 22:00", updatedAt: Date.now()});
-    let who = tsEmps().filter(e => dayFact(e.id, D).worked);
-    if (ali && !who.includes(ali)) who.push(ali);
-    if (!who.length) who = tsEmps().filter(e => !/smm|контент|администр|руковод/i.test(e.role || ""));
+    // по чекам Paloma 17.12 работали Нуралы, Айнур и Алихан
+    let who = tsEmps().filter(e => /н[уұ]ралы|nuraly|айнур|ainur|алихан|alikhan/i.test(e.name || ""));
     for (const e of who) await S.db.collection("fines").add({date: D, employeeId: e.id, name: e.name, amount: 1200, note: "Не отправили посылки Kaspi — 3 посылки задержаны на 1 день", seed: KEY, updatedAt: Date.now()});
     await S.db.doc("settings/seeds").set({...done, [KEY]: {at: Date.now(), names: who.map(e => e.name)}});
     toast("Штрафы за 17.12 выписаны: " + who.map(e => e.name).join(", "));
