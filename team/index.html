@@ -516,6 +516,7 @@ function renderMe(){
   if(!S.month||months.indexOf(S.month)<0) S.month=cur;
   var st=monthStats(emp,S.month,tiers);
   var h=(S.previewEmp?'<button class="chip" id="pvx" style="margin-top:14px">← Назад к команде</button><div class="small muted" style="margin-top:6px">Так кабинет видит сотрудник</div>':'')+'<h1>'+esc(emp.name)+'</h1><div class="muted small">Личный кабинет · данные из Paloma</div>'+(emp.adj&&emp.adj.length?'<div class="small" style="margin-top:6px;color:#8a6d3b">'+esc((function(){var t=emp.adj.reduce(function(s,a){return s+a.amount},0);return (t>0?'+':'−')+Math.abs(t).toLocaleString('ru-RU')+' ₸ — '+emp.adj[0].note})())+'</div>':'');
+  h+=finesCard(emp);
   var pd=paydayCard(emp,tiers); if(pd) h+=pd;
   if(isNYGreet()) h+=nyCard(emp);
   var stCur=monthStats(emp,cur,tiers);
@@ -666,6 +667,21 @@ async function openSales(){
   var pub=await crypto.subtle.importKey("raw",b64(box.epk),{name:"ECDH",namedCurve:"P-256"},false,[]);
   var key=new Uint8Array(await crypto.subtle.digest("SHA-256",await crypto.subtle.deriveBits({name:"ECDH",public:pub},priv,256)));
   return await aesOpen(key,box);
+}
+/* штрафы: каждый видит только свои (шифруется его ключом) */
+async function openFines(){
+  var m=await openMine(); if(!m.ek) return []; var f; try{ f=await getJSON("fines.json"); }catch(e){ return []; } var l=JSON.parse(S.token).l; var box=f.boxes&&f.boxes[l]; if(!box) return [];
+  var priv=await crypto.subtle.importKey("pkcs8",b64(m.ek),{name:"ECDH",namedCurve:"P-256"},false,["deriveBits"]);
+  var pub=await crypto.subtle.importKey("raw",b64(box.epk),{name:"ECDH",namedCurve:"P-256"},false,[]);
+  var key=new Uint8Array(await crypto.subtle.digest("SHA-256",await crypto.subtle.deriveBits({name:"ECDH",public:pub},priv,256)));
+  var o=await aesOpen(key,box); return o.fines||[];
+}
+function finesCard(emp){
+  if(S.fines===undefined){ S.fines=null; openFines().then(function(x){S.fines=x||[];if(S.tab!=="stock"&&S.tab!=="tasks")render()}).catch(function(){S.fines=[]}); return ""; }
+  var L=(S.fines||[]).filter(function(f){return f.emp===emp.emp_id}).sort(function(a,b){return a.date<b.date?1:-1}); if(!L.length) return "";
+  var MN=["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
+  var dd=function(d){var p=d.split("-");return (+p[2])+" "+MN[+p[1]-1]};
+  return L.map(function(f){return '<div style="margin-top:14px;background:#FDECEA;border-left:5px solid #D92D20;border-radius:12px;padding:12px 14px;color:#B42318"><div style="font-weight:800;font-size:15px;letter-spacing:.02em">⚠ ШТРАФ −'+Number(f.amount).toLocaleString("ru-RU")+' ₸ · '+dd(f.date)+'</div><div style="font-size:13.5px;margin-top:4px;line-height:1.45">'+esc(f.note||"")+'</div><div style="font-size:12px;margin-top:6px;opacity:.85">Вычитается из зарплаты за месяц. Пожалуйста, не допускайте повторения.</div></div>'}).join("");
 }
 /* факт из Paloma (по чекам, кто пробил) заменяет всё за охваченные дни */
 function applyAdj(body){
