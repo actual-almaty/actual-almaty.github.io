@@ -670,6 +670,17 @@ async function openSales(){
 }
 /* штрафы: каждый видит только свои (шифруется его ключом) */
 async function openFines(){
+  var a=[]; try{ a=await openFinesEnc(); }catch(e){}
+  if(a.length) return a;
+  try{ var m=await openMine(), f=await getJSON("fines.json"), b=f.team, l=JSON.parse(S.token).l; if(!b||!m.sk) return [];
+    var priv=await crypto.subtle.importKey("pkcs8",b64(m.sk),{name:"ECDH",namedCurve:"P-256"},false,["deriveBits"]);
+    var pub=await crypto.subtle.importKey("raw",b64(b.epk),{name:"ECDH",namedCurve:"P-256"},false,[]);
+    var key=new Uint8Array(await crypto.subtle.digest("SHA-256",await crypto.subtle.deriveBits({name:"ECDH",public:pub},priv,256)));
+    var o=await aesOpen(key,b), adm=S.boot&&S.boot.me&&S.boot.me.role==="admin";
+    return (o.fines||[]).filter(function(x){return adm||x.login===l});
+  }catch(e){ return []; }
+}
+async function openFinesEnc(){
   var m=await openMine(); if(!m.ek) return []; var f; try{ f=await getJSON("fines.json"); }catch(e){ return []; } var l=JSON.parse(S.token).l; var box=f.boxes&&f.boxes[l]; if(!box) return [];
   var priv=await crypto.subtle.importKey("pkcs8",b64(m.ek),{name:"ECDH",namedCurve:"P-256"},false,["deriveBits"]);
   var pub=await crypto.subtle.importKey("raw",b64(box.epk),{name:"ECDH",namedCurve:"P-256"},false,[]);
