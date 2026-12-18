@@ -2350,6 +2350,18 @@ function openDay(ds){
     <div class="acts"><button type="button" class="btn ghost" data-act="close">Закрыть</button><button type="button" class="btn" data-act="copymsg">Скопировать</button></div>`;
   $("#modalBg").classList.add("on");
 }
+/* продавец есть в плане и в Paloma (чеки, кто пробил), но нет в старой базе сотрудников — считаем по факту из Paloma */
+function planFactFallback(id, k, pl, toDs){
+  const rows = (S.pal && S.pal.rows || []).filter(r => r[0] === id && r[1].startsWith(k) && r[1] <= toDs);
+  const adj = ((S.teamBody && S.teamBody.salesAdj) || []).filter(a => a.date.startsWith(k) && a.date <= toDs).reduce((a, x) => a + (x.to === id ? x.amount : x.from === id ? -x.amount : 0), 0);
+  if (!rows.length && !adj) return null;
+  const sales = rows.reduce((a, r) => a + (+r[2] || 0), 0) + adj;
+  let planTo = 0; for (const [ds, d] of Object.entries(pl.days || {})) if (ds <= toDs) planTo += num(d.emp?.[id]);
+  const exec = planTo ? sales / planTo * 100 : null;
+  const pf = probRate(id, empName(id), k);
+  const pct = pf != null ? pf : (exec != null ? tierRate(pl, exec) : 0);
+  return {sales, planTo, exec: exec != null ? exec : (pf != null ? 0 : null), pct, pctPay: Math.max(0, sales) * pct / 100, adj, probNote: pf != null ? "испытательный месяц: фиксированно с каждой продажи" : ""};
+}
 function vPlan(){
   const k = S.planMonth, pl = planOf(k), td = iso(today());
   const top = header("План продаж", monthPicker("planmonth", k));
@@ -2374,8 +2386,8 @@ function vPlan(){
     ${kpi("Нужно в день", left.length?shortMoney(need):"—", left.length?`осталось ${left.length} дн. до конца месяца`:"месяц завершён")}
   </div>`;
   const people = `<div class="card mt"><h3>Личные планы продавцов</h3><div class="tbl"><table><thead><tr><th>Продавец</th><th class="n">План месяца</th><th class="n">План на ${repTo?fmtDate(repTo):"дату отчёта"}</th><th class="n">Факт (без возвратов)</th><th class="n">Выполнение</th><th class="n">Ставка</th><th class="n">Процент к выплате</th></tr></thead><tbody>
-    ${Object.entries(pl.monthly).map(([id,m]) => { const x = pr.find(y=>y.e.id===id); const net = x ? x.sales : null;
-      return `<tr><td><b>${esc(empName(id))}</b>${num(m.online)?`<div class="muted small">в т.ч. онлайн ${shortMoney(m.online)}</div>`:""}</td><td class="n">${basePlanOf(id,k)?`${money(basePlanOf(id,k))}${addedPlanOf(id,k)?`<div class="muted small">+ ${shortMoney(addedPlanOf(id,k))} от уволенных (заметка)</div>`:""}`:money(m.total)}</td><td class="n">${x?.planTo?money(x.planTo):"—"}</td><td class="n">${net!=null&&x.sales?money(net):"—"}</td><td class="n">${x?.exec!=null?`<span class="tier ${tierCls(pl,x.exec)}">${Math.round(x.exec)}%</span>`:"—"}</td><td class="n">${x?.exec!=null?x.pct+"%":"—"}</td><td class="n">${x?.exec!=null?money(x.pctPay):"—"}</td></tr>`; }).join("")}
+    ${Object.entries(pl.monthly).map(([id,m]) => { const x = pr.find(y=>y.e.id===id) || planFactFallback(id, k, pl, repTo || toDs); const net = x ? x.sales : null;
+      return `<tr><td><b>${esc(empName(id))}</b>${num(m.online)?`<div class="muted small">в т.ч. онлайн ${shortMoney(m.online)}</div>`:""}</td><td class="n">${basePlanOf(id,k)?`${money(basePlanOf(id,k))}${addedPlanOf(id,k)?`<div class="muted small">+ ${shortMoney(addedPlanOf(id,k))} от уволенных (заметка)</div>`:""}`:money(m.total)}</td><td class="n">${x?.planTo?money(x.planTo):"—"}</td><td class="n">${net!=null&&x.sales?money(net):"—"}</td><td class="n">${x?.exec!=null?`<span class="tier ${tierCls(pl,x.exec)}">${Math.round(x.exec)}%</span>`:"—"}</td><td class="n">${x?.exec!=null?x.pct+"%":"—"}${x?.probNote?`<div class="muted small">${x.probNote}</div>`:""}</td><td class="n">${x?.exec!=null?money(x.pctPay):"—"}</td></tr>`; }).join("")}
   </tbody></table></div>
   <div class="note">${repTo?`Факт по продавцам — из «Отчёта по сотрудникам» Paloma по ${fmtDate(repTo)}. `:"Факт по продавцам появится после загрузки «Отчёта по сотрудникам» в разделе «Команда». "}Ставка: ${BONUS_SCALE.filter(x=>x[1]).map(([th,r])=>`от ${th}% — ${r}%`).join(" · ")}. Считается от выполнения личного плана месяца, продажи за вычетом возвратов.</div></div>`;
   const list = days.map(ds => { const d = pl.days[ds], dt = new Date(ds+"T12:00:00"), wd = (dt.getDay()+6)%7; const f = S.daily[ds]; const pc = f!=null && ds<=td ? f/d.total*100 : null;
