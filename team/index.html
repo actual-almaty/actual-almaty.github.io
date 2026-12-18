@@ -320,11 +320,13 @@ function stockTime(){ var a=S.stock?S.stock.synced:"", b=S.qty?S.qty.version:"";
 /* ---------- bonus math ---------- */
 function tierFor(pct, tiers){var r=0;for(var i=0;i<tiers.length;i++){if(pct>=tiers[i][0]) r=tiers[i][1];}return r}
 function nextTier(pct, tiers){for(var i=0;i<tiers.length;i++){if(tiers[i][0]>pct && tiers[i][1]>0) return tiers[i];}return null}
+/* испытательный месяц: фиксированный процент с каждой продажи (по слову руководителя) */
+var PROB_FIX={"p-ainur":{"2026-12":{month:"2026-12",rate:1}},"Айнур":{"2026-12":{month:"2026-12",rate:1}}};
 function monthStats(emp, ym, tiers){
   var days=(emp.days||[]).filter(function(d){return d[0].slice(0,7)===ym});
   var sales=0,ret=0,best=null,work=0;days.forEach(function(d){sales+=d[1];ret+=d[2];var g=d[1]+d[2];if(g>0)work++;if(!best||d[1]>best[3])best=[d[0],g,d[2],d[1]]});
   var plan = (emp.plans && emp.plans[ym]!=null) ? +emp.plans[ym] : (emp.plan_month===ym ? emp.plan : 0), fullPlan = plan;
-  var prob = emp.probation && emp.probation.month===ym ? emp.probation : null;
+  var prob = emp.probation && emp.probation.month===ym ? emp.probation : (PROB_FIX[emp.emp_id]||PROB_FIX[(emp.name||"").trim()]||{})[ym] || null;
   /* план от уволенных добавлен отдельно: процент и бонус — от первоначального личного плана */
   var base = (plan && emp.base_plan && emp.base_plan<plan) ? emp.base_plan : 0; if(base) plan = base;
   var pct = plan ? sales/plan*100 : null;

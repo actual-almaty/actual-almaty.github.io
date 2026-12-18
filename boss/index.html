@@ -1257,6 +1257,7 @@ function payrollRange(from, to){
     if (e.active === "Не работает" && num(e.monthPlan) && e.end && from.slice(0,7) === String(e.end).slice(0,7) && (r || adj)) ptd = num(e.monthPlan); // уволенный: бонус только от плана на весь месяц
     let pct = num(e.percent), exec = null;
     if (ptd){ exec = sales / ptd * 100; pct = tierRate(pl, exec); }
+    { const pf = probRate(e.id, e.name, from.slice(0,7)); if (pf != null) pct = pf; }
     const pctPay = Math.max(0, sales) * pct / 100;
     const fine = finesOf(e, from, to);
     return {e, shifts, sales, returns, adj, pct, exec, planTo: ptd, repTo: r?.last, retDeduct: 0, pctPay, hours, hourPay, salaryPart, fine, pay: salaryPart + num(e.perShift)*shifts + hourPay + pctPay - fine, fromPaloma: !!r || !!adj};
@@ -1666,7 +1667,7 @@ function monthPayroll(k){
   ((S.teamBody && S.teamBody.team) || []).forEach(e => {
     const sales = salesOf(e.emp_id);
     const plan = e.plans && e.plans[k] != null ? +e.plans[k] : (e.plan_month === k ? (e.base_plan && e.base_plan < e.plan ? e.base_plan : e.plan) : 0);
-    const prob = e.probation && e.probation.month === k ? e.probation : null;
+    const prob = e.probation && e.probation.month === k ? e.probation : (probRate(e.emp_id, e.name, k) != null ? {month: k, rate: probRate(e.emp_id, e.name, k)} : null);
     const tg = S.teamBody && S.teamBody.teamGoals && S.teamBody.teamGoals[k], storeSum = rows.reduce((a, r) => a + (+r[2] || 0), 0), teamAdd = tg && storeSum >= tg.goal ? tg.bonus : 0;
     const pctv = plan ? sales / plan * 100 : null, rate = prob ? prob.rate : (plan ? tierRate(null, pctv) + teamAdd : 0), bonus = Math.max(0, sales) * rate / 100;
     let okl = e.fixed ? e.fixed : (e.hourly || 0) * (e.hours || 0); if (e.okl_override && e.okl_override.month === k) okl = e.okl_override.amount;
@@ -2309,6 +2310,9 @@ function synthPlan(k){
   const pl = total ? {id: k, total, days, monthly, synth: true} : null;
   S._sp = {k, v: S.teamBody, pl}; return pl;
 }
+/* испытательный месяц: фиксированный процент с каждой продажи */
+const PROB_FIX = {"p-ainur": {"2026-12": 1}, "Айнур": {"2026-12": 1}};
+const probRate = (id, name, k) => (PROB_FIX[id] || PROB_FIX[String(name||"").trim()] || {})[k];
 const BONUS_SCALE = [[0,0],[60,0.5],[70,1],[80,2],[100,3],[120,4],[130,4.5]]; /* шкала с 11.11.2026 */
 function tierRate(pl, pct){ const t = BONUS_SCALE; let r = t[0][1]; for (const [th, rt] of t) if (pct >= th) r = rt; return r; }
 function tierCls(pl, pct){ const t = BONUS_SCALE; const top = t[t.length-1][0]; return pct >= top ? "t3" : pct >= 100 ? "t2" : pct >= 80 ? "t1" : "t0"; }
