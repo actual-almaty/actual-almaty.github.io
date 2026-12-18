@@ -1243,9 +1243,15 @@ function factHoursRange(empId, from, to){
   }
   return h;
 }
+function teamIdOf(id, name){
+  const low = x => String(x||"").trim().toLowerCase(); const nm = name || empName(id);
+  const t = ((S.teamBody && S.teamBody.team) || []).find(x => x.emp_id === id) || ((S.teamBody && S.teamBody.team) || []).find(x => low(x.name) === low(nm));
+  return t ? t.emp_id : id;
+}
 function payrollRange(from, to){
   return S.data.employees.map(e => {
-    const r = empRange(e.id, from, to);
+    const tid = teamIdOf(e.id, e.name);
+    const r = empRange(e.id, from, to) || (tid !== e.id ? empRange(tid, from, to) : null);
     const hours = factHoursRange(e.id, from, to), hourPay = hours * num(e.perHour);
     let salaryPart = 0;
     const tdy = iso(today()); for (let d = new Date(from+"T12:00:00"); iso(d) <= to && iso(d) <= tdy; d = addDays(d, 1)){ const ds = iso(d); salaryPart += num(e.salary) / monthDays(ds.slice(0,7)).length; }
@@ -2352,8 +2358,9 @@ function openDay(ds){
 }
 /* продавец есть в плане и в Paloma (чеки, кто пробил), но нет в старой базе сотрудников — считаем по факту из Paloma */
 function planFactFallback(id, k, pl, toDs){
-  const rows = (S.pal && S.pal.rows || []).filter(r => r[0] === id && r[1].startsWith(k) && r[1] <= toDs);
-  const adj = ((S.teamBody && S.teamBody.salesAdj) || []).filter(a => a.date.startsWith(k) && a.date <= toDs).reduce((a, x) => a + (x.to === id ? x.amount : x.from === id ? -x.amount : 0), 0);
+  const tid = teamIdOf(id);
+  const rows = (S.pal && S.pal.rows || []).filter(r => (r[0] === id || r[0] === tid) && r[1].startsWith(k) && r[1] <= toDs);
+  const adj = ((S.teamBody && S.teamBody.salesAdj) || []).filter(a => a.date.startsWith(k) && a.date <= toDs).reduce((a, x) => a + ((x.to === id || x.to === tid) ? x.amount : (x.from === id || x.from === tid) ? -x.amount : 0), 0);
   if (!rows.length && !adj) return null;
   const sales = rows.reduce((a, r) => a + (+r[2] || 0), 0) + adj;
   let planTo = 0; for (const [ds, d] of Object.entries(pl.days || {})) if (ds <= toDs) planTo += num(d.emp?.[id]);
@@ -2386,7 +2393,7 @@ function vPlan(){
     ${kpi("Нужно в день", left.length?shortMoney(need):"—", left.length?`осталось ${left.length} дн. до конца месяца`:"месяц завершён")}
   </div>`;
   const people = `<div class="card mt"><h3>Личные планы продавцов</h3><div class="tbl"><table><thead><tr><th>Продавец</th><th class="n">План месяца</th><th class="n">План на ${repTo?fmtDate(repTo):"дату отчёта"}</th><th class="n">Факт (без возвратов)</th><th class="n">Выполнение</th><th class="n">Ставка</th><th class="n">Процент к выплате</th></tr></thead><tbody>
-    ${Object.entries(pl.monthly).map(([id,m]) => { const x = pr.find(y=>y.e.id===id) || planFactFallback(id, k, pl, repTo || toDs); const net = x ? x.sales : null;
+    ${Object.entries(pl.monthly).map(([id,m]) => { const x0 = pr.find(y=>y.e.id===id), x = (x0 && (x0.sales || x0.exec != null)) ? x0 : (planFactFallback(id, k, pl, repTo || toDs) || x0); const net = x ? x.sales : null;
       return `<tr><td><b>${esc(empName(id))}</b>${num(m.online)?`<div class="muted small">в т.ч. онлайн ${shortMoney(m.online)}</div>`:""}</td><td class="n">${basePlanOf(id,k)?`${money(basePlanOf(id,k))}${addedPlanOf(id,k)?`<div class="muted small">+ ${shortMoney(addedPlanOf(id,k))} от уволенных (заметка)</div>`:""}`:money(m.total)}</td><td class="n">${x?.planTo?money(x.planTo):"—"}</td><td class="n">${net!=null&&x.sales?money(net):"—"}</td><td class="n">${x?.exec!=null?`<span class="tier ${tierCls(pl,x.exec)}">${Math.round(x.exec)}%</span>`:"—"}</td><td class="n">${x?.exec!=null?x.pct+"%":"—"}${x?.probNote?`<div class="muted small">${x.probNote}</div>`:""}</td><td class="n">${x?.exec!=null?money(x.pctPay):"—"}</td></tr>`; }).join("")}
   </tbody></table></div>
   <div class="note">${repTo?`Факт по продавцам — из «Отчёта по сотрудникам» Paloma по ${fmtDate(repTo)}. `:"Факт по продавцам появится после загрузки «Отчёта по сотрудникам» в разделе «Команда». "}Ставка: ${BONUS_SCALE.filter(x=>x[1]).map(([th,r])=>`от ${th}% — ${r}%`).join(" · ")}. Считается от выполнения личного плана месяца, продажи за вычетом возвратов.</div></div>`;
