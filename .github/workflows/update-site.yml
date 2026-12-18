@@ -28,6 +28,7 @@ jobs:
         env:
           PALOMA_API_KEY: ${{ secrets.PALOMA_API_KEY }}
           PALOMA_MCP_TOKEN: ${{ secrets.PALOMA_MCP_TOKEN }}
+          KASPI_TOKEN: ${{ secrets.KASPI_TOKEN }}
         run: |
           set -o pipefail
           node scripts/build.mjs 2>&1 | tee build.log

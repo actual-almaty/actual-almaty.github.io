@@ -1967,6 +1967,47 @@ async function loadKaspi(force){
   } catch(e){ K.err = e.message || "Не удалось загрузить"; }
   K.loading = false; scheduleRender();
 }
+/* ---------- отчёт Kaspi по API Kaspi (заказы, отмены, возвраты, передача курьеру) ---------- */
+const KS_ST = {APPROVED_BY_BANK:["новый","dark"],ACCEPTED_BY_MERCHANT:["принят",""],ASSEMBLE:["собирается",""],KASPI_DELIVERY_TRANSMITTED:["передан курьеру",""],ARRIVED:["в пункте выдачи",""],COMPLETED:["выдан","green"],CANCELLING:["отменяется","red"],CANCELLED:["отменён","red"],KASPI_DELIVERY_RETURN_REQUESTED:["запрошен возврат","red"],RETURN_ACCEPTED_BY_MERCHANT:["возврат принят","red"],RETURNED:["возвращён","red"]};
+const ksSt = o => KS_ST[o.s] || [o.s || o.st || "—", ""];
+const ksDay = ms => new Date(ms + 5*36e5).toISOString().slice(0,10);
+const ksLate = o => o.kd && o.tp && !o.td && Date.now() > o.tp + 24*36e5 && !/CANCEL|RETURN|COMPLETED/.test(o.s||"") && o.st !== "ARCHIVE";
+function ksReport(){
+  const A = S.pal && S.pal.kaspiApi;
+  const per = S.ksPer || "month";
+  const segs = `<span class="seg">${PERIODS.map(([k,l])=>`<button data-act="ksper" data-p="${k}" class="${per===k?"on":""}">${l}</button>`).join("")}</span>`;
+  if (!A) return `<div class="card"><h3>Отчёт по заказам Kaspi</h3><div class="empty">${S.pal ? "Отчёт появится после подключения Kaspi (токен API ещё не добавлен)" : "Загружаю…"}</div></div>`;
+  if (A.err) return `<div class="card"><h3>Отчёт по заказам Kaspi</h3><div class="err">Kaspi не отдал заказы: ${esc(A.err)}</div></div>`;
+  const r = periodRange(per);
+  const all = A.orders || [];
+  const list = all.filter(o => { const d = ksDay(o.dt); return d >= r.from && d <= r.to; });
+  const isC = o => /CANCEL/.test(o.s||""), isR = o => /RETURN/.test(o.s||""), isD = o => o.s === "COMPLETED";
+  const sum = a => a.reduce((x,o)=>x+num(o.sum),0);
+  const canc = list.filter(isC), ret = list.filter(isR), done = list.filter(isD), work = list.filter(o => !isC(o) && !isR(o) && !isD(o));
+  const late = all.filter(ksLate);
+  const good = list.filter(o => !isC(o));
+  const items = {}; good.forEach(o => (o.items||[]).forEach(i => { const k = i.n || i.c || "—"; items[k] = items[k] || {q:0,s:0}; items[k].q += i.q; items[k].s += i.q*i.p; }));
+  const topI = Object.entries(items).sort((a,b)=>b[1].s-a[1].s).slice(0,10);
+  const byDay = {}; good.forEach(o => { const d = ksDay(o.dt); byDay[d] = byDay[d] || {n:0,s:0}; byDay[d].n++; byDay[d].s += num(o.sum); });
+  const row = o => { const [t,c] = ksSt(o); return `<div class="row" style="align-items:flex-start"><div class="nm wrap"><b><a href="${KASPI_MC}/orders/${o.code}" target="_blank" rel="noopener">№${esc(o.code)}</a></b> · <span class="muted small">${new Date(o.dt).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}</span> <span class="pill ${c}">${t}</span>${ksLate(o)?' <span class="pill red">не передан курьеру</span>':""}
+      <div class="small" style="margin-top:4px">${(o.items||[]).map(i=>esc(i.n||i.c)+(i.q>1?" × "+i.q:"")).join("<br>") || '<span class="muted">состав не получен</span>'}</div>${o.cr?`<div class="small down" style="margin-top:3px">Причина: ${esc(o.cr)}</div>`:""}</div><div class="rt">${money(o.sum)}</div></div>`; };
+  return `<div class="card"><h3>Отчёт по заказам Kaspi ${segs}</h3>
+    <div class="grid k4" style="gap:10px">
+      ${kpi("Заказов", good.length, shortMoney(sum(good)) + " " + r.label)}
+      ${kpi("Выдано", done.length, shortMoney(sum(done)))}
+      ${kpi("Отмены", canc.length, canc.length ? shortMoney(sum(canc)) + " · " + Math.round(canc.length/Math.max(1,list.length)*100) + "% заказов" : "нет", canc.length ? "dark" : "")}
+      ${kpi("Возвраты", ret.length, ret.length ? shortMoney(sum(ret)) : "нет", ret.length ? "dark" : "")}
+    </div>
+    <div class="note">В работе (не выдано и не отменено): ${work.length} на ${shortMoney(sum(work))}. Средний чек ${good.length ? shortMoney(sum(good)/good.length) : "—"}. Данные из API Kaspi, обновлено ${new Date(A.at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})}.</div></div>
+  ${late.length ? `<div class="card mt"><h3>Не переданы курьеру вовремя <span class="pill red">${late.length}</span></h3><div class="list">${late.map(row).join("")}</div><div class="note">Плановая передача курьеру прошла больше суток назад, а отметки о передаче нет.</div></div>` : ""}
+  <div class="grid k2 mt">
+    <div class="card"><h3>Что покупают на Kaspi</h3><div class="list">${topI.map(([n,v])=>`<div class="row"><div class="nm">${esc(n)}</div><div class="rt">${shortMoney(v.s)}<div class="muted small">${v.q} шт</div></div></div>`).join("") || '<div class="empty">Нет заказов</div>'}</div></div>
+    <div class="card"><h3>По дням</h3><div class="list">${Object.entries(byDay).sort((a,b)=>b[0].localeCompare(a[0])).slice(0,31).map(([d,v])=>`<div class="row"><div class="nm">${fmtDate(d)}</div><div class="rt">${v.n} зак. · ${shortMoney(v.s)}</div></div>`).join("") || '<div class="empty">—</div>'}</div></div>
+  </div>
+  ${canc.length || ret.length ? `<div class="card mt"><h3>Отмены и возвраты</h3><div class="list">${[...canc, ...ret].sort((a,b)=>b.dt-a.dt).map(row).join("")}</div></div>` : ""}
+  <div class="card mt"><h3>Все заказы ${r.label} <span class="pill">${list.length}</span></h3><div class="list">${list.slice(0,80).map(row).join("") || '<div class="empty">Заказов нет</div>'}</div></div>`;
+}
+
 function vKaspi(){
   const K = S.kaspi, d = K.data;
   const links = [
@@ -2003,7 +2044,7 @@ function vKaspi(){
         : `<div class="empty">За 45 дней списаний по Kaspi нет</div>`}
     </div></div>`;
   }
-  return header("Kaspi", refresh) + `<div class="card"><h3>Кабинет Kaspi</h3><div class="toolbar">${links}</div><div class="note">Цены, остатки и карточки меняются в кабинете Kaspi — кнопки открывают нужный раздел.</div></div>` + `<div class="mt">${body}</div>`;
+  return header("Kaspi", refresh) + ksReport() + `<div class="card mt"><h3>Кабинет Kaspi</h3><div class="toolbar">${links}</div><div class="note">Цены, остатки и карточки меняются в кабинете Kaspi — кнопки открывают нужный раздел.</div></div>` + `<div class="mt">${body}</div>`;
 }
 
 function vChannels(){
@@ -2488,6 +2529,7 @@ document.addEventListener("click", async ev => {
   else if (a === "sched") openSched();
   else if (a === "ssort"){ S.salesSort = el.dataset.s; render(); }
   else if (a === "salesxls"){ exportSalesXls(); }
+  else if (a === "ksper"){ S.ksPer = el.dataset.p; render(); }
   else if (a === "sfilter"){ S.stockFilter = el.dataset.f; render(); }
   else if (a === "lowfilter"){ S.stockFilter = "low"; }
   else if (a === "stockreload"){ loadStock(true); loadCatalog(true); }

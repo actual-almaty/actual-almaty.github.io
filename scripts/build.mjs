@@ -144,6 +144,53 @@ function loadSitePhotos() {
 }
 
 
+// Kaspi Магазин напрямую через API Kaspi (токен из кабинета Kaspi → Настройки → Токен API, секрет KASPI_TOKEN).
+// Заказы за 60 дней: статусы, отмены, возвраты, передача курьеру. Только для руководителя (шифруется в его ящик).
+async function kaspiOrders(today) {
+  const T = clean(process.env.KASPI_TOKEN);
+  if (!T) { console.log('Kaspi API: токена нет (секрет KASPI_TOKEN)'); return null; }
+  const H = { 'Content-Type': 'application/vnd.api+json', Accept: 'application/vnd.api+json', 'X-Auth-Token': T, 'User-Agent': 'Mozilla/5.0 ACTUAL' };
+  const get = async u => {
+    for (let a = 0; a < 3; a++) {
+      const r = await fetch(u, { headers: H });
+      if (r.ok) return r.json();
+      if (r.status === 401 || r.status === 403) throw new Error('Kaspi не принял токен (' + r.status + ')');
+      await sleep(1500 * (a + 1));
+      if (a === 2) throw new Error('Kaspi ответил ' + r.status + ' ' + (await r.text()).slice(0, 150));
+    }
+  };
+  const end = new Date(today + 'T23:59:59+05:00').getTime(), DAY = 864e5, start = end - 60 * DAY;
+  const STATES = ['NEW', 'SIGN_REQUIRED', 'PICKUP', 'DELIVERY', 'KASPI_DELIVERY', 'ARCHIVE'];
+  const seen = new Map();
+  for (const st of STATES) {
+    for (let a = start; a < end; a += 14 * DAY) {
+      const b = Math.min(end, a + 14 * DAY - 1);
+      for (let pg = 0; pg < 20; pg++) {
+        const u = 'https://kaspi.kz/shop/api/v2/orders?page[number]=' + pg + '&page[size]=100&filter[orders][state]=' + st + '&filter[orders][creationDate][$ge]=' + a + '&filter[orders][creationDate][$le]=' + b;
+        const j = await get(u);
+        for (const o of (j.data || [])) seen.set(o.id, o);
+        if (!(j.data || []).length || (j.meta?.pageCount != null && pg + 1 >= j.meta.pageCount) || (j.data || []).length < 100) break;
+      }
+    }
+  }
+  const out = [];
+  for (const o of seen.values()) {
+    const x = o.attributes || {}, kd = x.kaspiDelivery || {};
+    const rec = { id: o.id, code: x.code, st: x.state, s: x.status, sum: Math.round(Number(x.totalPrice || 0)), dt: x.creationDate,
+      kd: !!x.isKaspiDelivery, dl: x.deliveryMode || '', plan: x.plannedDeliveryDate || null,
+      tp: kd.courierTransmissionPlanningDate || null, td: kd.courierTransmissionDate || null,
+      fee: Math.round(Number(x.deliveryCostForSeller || 0)), cr: x.cancellationReason || x.cancellationComment || '', pay: x.paymentMode || '', items: [] };
+    try {
+      const e = await get('https://kaspi.kz/shop/api/v2/orders/' + o.id + '/entries');
+      rec.items = (e.data || []).map(z => { const a = z.attributes || {}; return { n: a.offer?.name || a.name || a.product?.name || '', c: a.offer?.code || '', q: Number(a.quantity || 1), p: Math.round(Number(a.basePrice || a.totalPrice || 0)) }; });
+    } catch (err) {}
+    out.push(rec);
+  }
+  out.sort((a, b) => b.dt - a.dt);
+  console.log('Kaspi API: заказов за 60 дней', out.length, '| отменено', out.filter(o => /CANCEL/.test(o.s)).length, '| возвраты', out.filter(o => /RETURN/.test(o.s)).length);
+  return { at: new Date().toISOString(), from: new Date(start).toISOString().slice(0, 10), orders: out };
+}
+
 // Факт продаж сотрудников из Paloma: по чекам, по дням, по сотруднику, который пробил чек.
 // Каждый получает только свои строки (шифруется его личным ключом), руководитель — всех.
 async function writeTeamSales(call, today) {
@@ -212,6 +259,8 @@ async function writeTeamSales(call, today) {
       kaspi[m0] = { revenue: Math.round(sum), orders: orders.size, items };
     }
   } catch (e) { console.error('Каспи Магазин не посчитан:', e.message); }
+  let kaspiApi = null;
+  try { kaspiApi = await kaspiOrders(today); } catch (e) { console.error('Kaspi API:', e.message); kaspiApi = { err: e.message, at: new Date().toISOString() }; }
   const version = new Date().toISOString();
   const store = {}; for (const r of rows) store[r[1].slice(0, 7)] = Math.round((store[r[1].slice(0, 7)] || 0) + r[2]);
   const boxes = {};
@@ -222,7 +271,7 @@ async function writeTeamSales(call, today) {
     const ecdh = crypto.createECDH('prime256v1'); ecdh.generateKeys();
     const key = crypto.createHash('sha256').update(ecdh.computeSecret(Buffer.from(k.pub, 'base64'))).digest();
     const iv = crypto.randomBytes(12); const c = crypto.createCipheriv('aes-256-gcm', key, iv);
-    const ct = Buffer.concat([c.update(JSON.stringify(k.role === 'admin' ? { from, to: today, version, rows: mine, store, purchases, payments, kaspi } : { from, to: today, version, rows: mine, store }), 'utf8'), c.final(), c.getAuthTag()]);
+    const ct = Buffer.concat([c.update(JSON.stringify(k.role === 'admin' ? { from, to: today, version, rows: mine, store, purchases, payments, kaspi, kaspiApi } : { from, to: today, version, rows: mine, store }), 'utf8'), c.final(), c.getAuthTag()]);
     boxes[login] = { epk: ecdh.getPublicKey().toString('base64'), iv: iv.toString('base64'), ct: ct.toString('base64') };
   }
   fs.writeFileSync('team/d/sales.json', JSON.stringify({ version, from, to: today, boxes }));
