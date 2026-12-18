@@ -968,6 +968,7 @@ function setupWatches(){
   watch("gpPrev", "report_sales", {date_from: r.pf, date_to: r.pt, group_by: "warehouse", source: "warehouse"});
   watch("top", "report_sales", {date_from: r.from, date_to: r.to, top: 15});
   watch("items", "report_sales", {date_from: r.from, date_to: r.to, top: 200, source: "warehouse"});
+  watch("pay", "query_metrics", {metrics: ["payments"], group_by: ["payment_type"], date_from: r.from, date_to: r.to});
 }
 function setupFixedWatches(){
   const t = today();
@@ -986,6 +987,8 @@ function setupFinanceWatches(){
   const m = monthRange(S.financeMonth);
   watch("fRev", "report_sales", {date_from: m.from, date_to: m.to, group_by: "warehouse"});
   watch("fGp", "report_sales", {date_from: m.from, date_to: m.to, group_by: "warehouse", source: "warehouse"});
+  watch("fPay", "query_metrics", {metrics: ["payments"], group_by: ["payment_type"], date_from: m.from, date_to: m.to});
+  watch("fOut", "query_finance_metrics", {metrics: ["cash_out"], group_by: ["counterparty"], date_from: m.from, date_to: m.to, top: 30});
 }
 async function loadStock(force){
   if (!S.mcp || S.stockLoading) return;
@@ -1111,7 +1114,7 @@ setTimeout(loadPal, 500); setInterval(() => { if (document.visibilityState === "
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") loadPal(); });
 
 /* ========== база (сотрудники, расходы и т.д.) ========== */
-const COLS = ["employees","shifts","expenses","channels","tasks","empSales","attendance","schedule","plans","returnsLog","fines"];
+const COLS = ["employees","shifts","expenses","channels","tasks","empSales","attendance","schedule","plans","returnsLog","fines","cashOut"];
 function startDb(){
   if (!S.db){ S.dbState = "off"; render(); return; }
   let got = 0;
@@ -1169,6 +1172,9 @@ const FORMS = {
     ["date","Дата","date",true],["type","Тип","select",true,["Возврат от клиента","Ошибка пробития","Обмен на другой товар"]],
     ["amount","Сумма, ₸","number",true],["processedBy","Кто провёл возврат на кассе","emp",true],["soldBy","Кто продал вещь (для возврата клиента)","emp"],
     ["item","Товар","text"],["note","Причина / комментарий","text"]]},
+  cashOut: {title: "Взяли деньги из кассы", fields: [
+    ["date","Дата","date",true],["amount","Сумма, ₸","number",true],["purpose","На что","select",true,["Закуп товара","Аренда","Зарплата","Коммуналка","Реклама и таргет","Налоги","Прочее"]],
+    ["source","Откуда","select",false,["Наличные из кассы","Kaspi","Halyk"]],["note","Подробно: у кого, что купили","text"]]},
   fines: {title: "Штраф", fields: [
     ["date","Дата","date",true],["employeeId","Сотрудник","emp",true],["amount","Сумма штрафа, ₸","number",true],["note","Причина","text",true]]},
   goals: {title: "Цели на месяц", fields: [["monthRevenue","План выручки в месяц, ₸","number"],["monthProfit","План валовой прибыли, ₸","number"]]}
@@ -1392,7 +1398,7 @@ function vHome(){
     ${kpi("Выручка " + r.label, rev ? shortMoney(rev.salesum) : sk(), rev ? `${deltaHTML(rev.salesum, revP?.salesum)} <span class="muted">${r.cmp}</span>${rev.partial ? `<br><span class="muted">сегодня без учёта возвратов, точная сумма после закрытия смены</span>` : ""}` : "")}
     ${kpi("Валовая прибыль", gp ? shortMoney(gp.profit) : (rev && rev.partial ? "—" : sk()), gp ? `${deltaHTML(gp.profit, sumRows(S.paloma.gpPrev)?.profit)} · маржа ${margin==null?"—":margin.toFixed(1)+"%"}${rev && rev.partial ? " · без сегодня" : ""}` : (rev && rev.partial ? "посчитается после закрытия смены" : ""))}
     ${kpi("Продано вещей", rev ? rev.quantity.toLocaleString("ru-RU") + " шт" : sk(5), rev ? `${deltaHTML(rev.quantity, revP?.quantity)} · ср. цена ${shortMoney(rev.quantity ? rev.salesum/rev.quantity : null)}` : "")}
-    ${kpi("Деньги: касса + банк", cash ? shortMoney(cashSum) : sk(), cash ? cash.map(x=>`${esc(x.account)}: ${shortMoney(x.closing_balance)}`).join(" · ") : "")}
+    ${(()=>{ const pr = payRows("pay"); return kpi("Поступило денег", pr ? shortMoney(paySum(pr)) : sk(), pr ? pr.map(x=>`${esc(x.name)}: ${shortMoney(x.sum)}`).join(" · ") + " · " + periodRange(S.period).label : ""); })()}
   </div>
   ${breakdownCard()}
   <div class="grid k2 mt">
@@ -1444,6 +1450,14 @@ function taskRow(x){
     ${x.due && x.due < iso(today()) && x.done!=="Да" ? '<span class="pill red">просрочено</span>' : ""}</div>`;
 }
 
+/* ---------- деньги по факту: оплаты чеков по видам (Kaspi, наличные, Halyk) ---------- */
+function payRows(key){
+  const sec = S.paloma[key]?.sections?.[0]; if (!sec) return null;
+  const order = ["Kaspi","Наличными","Halyk"];
+  return (sec.rows || []).map(x => ({name: x.dims?.payment_type?.name === "Наличными" ? "Наличные" : (x.dims?.payment_type?.name || "—"), sum: num(x.values?.payments)}))
+    .filter(x => x.sum).sort((a,b) => b.sum - a.sum);
+}
+const paySum = rows => rows ? rows.reduce((a,x)=>a+x.sum,0) : null;
 function vSales(){
   const r = periodRange(S.period);
   const rows = S.paloma.items?.rows || [];
@@ -1662,6 +1676,35 @@ function monthPayroll(k){
   ((S.teamBody && S.teamBody.paidOut) || []).forEach(x => { const a = num(x.paid && x.paid[k]); if (a && !x.active) out.push({ name: x.name + " (уволен, расчёт)", okl: a, bonus: 0, rate: 0, pct: null, sales: salesOf(x.emp_id), total: a }); });
   return out;
 }
+/* ---------- деньги: поступления по факту, изъятия из кассы, закуп, обязательные платежи, свободные деньги ---------- */
+function moneyCard(k){
+  const M = (S._mr || {})[k]; const pr = payRows("fPay");
+  if (!M || !pr) return `<div class="card mt"><h3>Деньги · ${monthLabel(k)}</h3><div class="empty">Загружаю…</div></div>`;
+  const by = n => (pr.find(x => x.name === n) || {}).sum || 0;
+  const cashIn = by("Наличные"), kaspiIn = by("Kaspi"), halykIn = by("Halyk"), inTot = paySum(pr) + M.ksRev;
+  const outs = (S.data.cashOut || []).filter(x => inMonth(x.date, k)).sort((a,b)=>b.date.localeCompare(a.date) || (b.updatedAt||0)-(a.updatedAt||0));
+  const taken = src => outs.filter(x => (x.source || "Наличные из кассы") === src).reduce((a,x)=>a+num(x.amount),0);
+  const byPurpose = p => outs.filter(x => x.purpose === p).reduce((a,x)=>a+num(x.amount),0);
+  const cashLeft = cashIn - taken("Наличные из кассы");
+  const paidBuy = byPurpose("Закуп товара");
+  const td = iso(today()), dim = monthDays(k).length, passed = k < td.slice(0,7) ? dim : Math.min(dim, today().getDate());
+  const must = [["Аренда", M.rent, "Аренда"], ["Зарплата сотрудников", M.payTot, "Зарплата"], ["Коммуналка", M.util, "Коммуналка"], ["Таргет и реклама", M.ads, "Реклама и таргет"], ["Комиссии Kaspi и банков", M.fees, ""], ["Налоги, курьеры, пакеты, прочее", M.cour + M.misc + M.other, "Прочее"]];
+  const mustTot = must.reduce((a,x)=>a+x[1],0);
+  const free = inTot - M.purTot - mustTot;
+  const line = (l, v, cls, b, sub) => `<div class="row" style="align-items:flex-start"><div class="nm" style="white-space:normal;${b?"font-weight:700":""}">${l}${sub?`<div class="muted small" style="white-space:normal;line-height:1.45;margin-top:2px">${sub}</div>`:""}</div><div class="rt ${cls||""}" style="${b?"font-weight:700;font-size:15px":""}">${v}</div></div>`;
+  const sup = M.pur ? Object.entries(M.pur.bySupplier).sort((a,b)=>b[1]-a[1]) : [];
+  return `<div class="card mt"><h3>Деньги · ${monthLabel(k)} <button class="btn sm" data-act="form" data-col="cashOut">+ Взяли из кассы</button></h3><div class="list">
+    ${line("Поступило по факту", money(inTot), "", true, `Kaspi ${shortMoney(kaspiIn)} · наличные ${shortMoney(cashIn)} · Halyk ${shortMoney(halykIn)}${M.ksRev?` · Каспи Магазин ${shortMoney(M.ksRev)}`:""} — оплаты чеков Paloma`)}
+    ${line("Наличные в кассе (по факту)", money(cashLeft), cashLeft < 0 ? "down" : "", true, `пришло наличными ${shortMoney(cashIn)} − взяли из кассы ${shortMoney(taken("Наличные из кассы"))}${cashLeft < 0 ? " · взяли больше, чем пришло за месяц: проверьте записи" : ""}`)}
+    ${line("− Закуп товара", money(-M.purTot), "", false, `по поступлениям в Paloma${M.pur?` (${M.pur.count} док.)`:""}; оплачено из кассы ${shortMoney(paidBuy)}${sup.length?"<br>"+sup.map(([n,v])=>`${esc(n)}: ${shortMoney(v)}`).join("<br>"):""}`)}
+    ${must.map(([n,v,pp]) => { const paid = pp ? byPurpose(pp) + (pp === "Прочее" ? byPurpose("Налоги") : 0) : 0; return line("− " + n, money(-v), "", false, paid ? `уже оплачено из кассы ${shortMoney(paid)}, осталось ${shortMoney(Math.max(0, v - paid))}` : ""); }).join("")}
+    ${line("= Свободные деньги за месяц", money(free), free < 0 ? "down" : "up", true, "поступило − закуп − аренда, зарплата и все обязательные платежи месяца. Только это можно тратить без риска")}
+  </div>
+  <div class="note">Каждый раз, когда берёте деньги из кассы или со счёта (на закуп, аренду, зарплату), нажмите «+ Взяли из кассы» и укажите, на что и у кого. Тогда «Наличные в кассе» совпадут с тем, что лежит в ящике. Прошло ${passed} из ${dim} дней месяца.</div></div>
+  <div class="card mt"><h3>Взяли из кассы · ${monthLabel(k)} ${outs.length?`<span class="pill">${shortMoney(outs.reduce((a,x)=>a+num(x.amount),0))}</span>`:""}</h3><div class="list">
+    ${outs.map(x=>`<div class="row" data-act="form" data-col="cashOut" data-id="${x.id}" style="cursor:pointer"><div class="nm"><b>${esc(x.purpose||"")}</b> · ${fmtDate(x.date)}<div class="muted small">${esc(x.source||"Наличные из кассы")}${x.note?" · "+esc(x.note):""}</div></div><div class="rt down">−${money(x.amount)}</div></div>`).join("") || '<div class="empty">Записей пока нет</div>'}
+  </div></div>`;
+}
 function monthResultCard(k){
   if (!S.pal || !S.pal.rows) return `<div class="card mt"><h3>Итоги месяца</h3><div class="empty">Загружаю данные Paloma…</div></div>`;
   const rev = S.pal.rows.filter(r => r[1].startsWith(k)).reduce((a, r) => a + (+r[2] || 0), 0);
@@ -1684,6 +1727,7 @@ function monthResultCard(k){
   delete otherBy["Комиссия Kaspi"]; Object.keys(otherBy).forEach(c => { if (/комиссия kaspi/i.test(c)) delete otherBy[c]; });
   const ksFee = shopEx || (ks ? Math.round(ksRev * KASPI_SHOP_RATE / 100 + ks.orders * KASPI_DELIVERY) : 0);
   const res = rev + ksRev - purTot - payTot - rent - util - ads - misc - cour - other - kaspiFee - ksFee - KASPI_PAY_FEE;
+  (S._mr = S._mr || {})[k] = {rent, util, ads, misc, cour, payTot, other, purTot, pur, ksRev, fees: kaspiFee + ksFee + KASPI_PAY_FEE, rentEx, utilEx, adsEx};
   const line = (l, v, cls, b, sub) => `<div class="row" style="align-items:flex-start"><div class="nm" style="white-space:normal;${b?"font-weight:700":""}">${l}${sub?`<div class="muted small" style="white-space:normal;line-height:1.45;margin-top:2px">${sub}</div>`:""}</div><div class="rt ${cls||""}" style="${b?"font-weight:700;font-size:16px":""}">${v}</div></div>`;
   const sup = pur ? Object.entries(pur.bySupplier).sort((a,b)=>b[1]-a[1]).slice(0,4).map(([n,v])=>`${esc(n)} ${shortMoney(v)}`).join(" · ") : "";
   return `<div class="card mt" style="border:2px solid var(--sand,#C2A36B)"><h3>Итоги месяца · ${monthLabel(k)}</h3><div class="list">
@@ -1943,7 +1987,7 @@ function vMoney(){
   if (!hasPay && pr) catArr.push(["Зарплаты (расчёт из «Команды»)", pr]);
   const cMax = Math.max(1,...catArr.map(c=>c[1]));
   const line = (l, v, cls, b) => `<div class="row"><div class="nm" style="${b?"font-weight:700":""}">${l}</div><div class="rt ${cls||""}" style="${b?"font-weight:700;font-size:15px":""}">${v}</div></div>`;
-  return header("Финансы", monthPicker("finmonth", k) + `<button class="btn" data-act="form" data-col="expenses">+ Расход</button>`) + monthResultCard(k) + noMcp() + errBox(["fRev","fGp","cash"]) + dbNote() + `
+  return header("Финансы", monthPicker("finmonth", k) + `<button class="btn" data-act="form" data-col="expenses">+ Расход</button>`) + monthResultCard(k) + moneyCard(k) + noMcp() + errBox(["fRev","fGp","cash"]) + dbNote() + `
   <div class="grid k2">
     <div class="card"><h3>Прибыль и убытки · ${monthLabel(k)}</h3><div class="list">
       ${line("Выручка (по чекам)", rev?money(rev.salesum):"…")}
@@ -1955,9 +1999,10 @@ function vMoney(){
       ${line("Рентабельность", net!=null&&gp?.salesum?(net/gp.salesum*100).toFixed(1)+"%":"—")}
     </div><div class="note">Себестоимость и валовая прибыль — из складского учёта Paloma. Расходы вы вносите сами. Если статья «Зарплаты» не внесена, подставляется расчёт из «Команды» на сегодня: часы по табелю × ставка, оклад за прошедшие дни и бонус по текущему выполнению плана.</div></div>
     <div>
-      <div class="card dark kpi"><div class="lbl">Деньги сейчас</div><div class="val">${cash.length?shortMoney(cash.reduce((a,x)=>a+num(x.closing_balance),0)):sk()}</div>
-        <div class="sub" style="line-height:1.8">${cash.map(x=>`${esc(x.account)}: <b style="color:#fff">${money(x.closing_balance)}</b>`).join("<br>")}</div>
-        <div class="note" style="color:#8C857A">Остатки по кассе и банку в Paloma — это не выручка.</div></div>
+      ${(()=>{ const pr = payRows("fPay"), out = (S.paloma.fOut?.sections?.[0]?.rows || []).map(x=>({n:x.dims?.counterparty?.name||"—", v:num(x.values?.cash_out)})).filter(x=>x.v), outSum = out.reduce((a,x)=>a+x.v,0);
+        return `<div class="card dark kpi"><div class="lbl">Деньги за ${monthLabel(k)} · по факту</div><div class="val">${pr?shortMoney(paySum(pr)):sk()}</div>
+        <div class="sub" style="line-height:1.8">${pr?pr.map(x=>`${esc(x.name)}: <b style="color:#fff">${money(x.sum)}</b>`).join("<br>"):""}${out.length?`<br><span style="opacity:.8">Оплачено поставщикам и расходы: −${money(outSum)}</span>`:""}</div>
+        <div class="sub" style="opacity:.7;margin-top:6px">Поступления — оплаты чеков Paloma по видам оплаты.</div></div>`; })()}
       <div class="card mt"><h3>Расходы по статьям</h3><div class="list">
         ${catArr.map(([c,v])=>`<div class="row"><div class="nm">${esc(c)}<div class="mini"><i style="width:${v/cMax*100}%"></i></div></div><div class="rt">${money(v)}</div></div>`).join("") || '<div class="empty">Расходов за месяц нет</div>'}
       </div></div>
