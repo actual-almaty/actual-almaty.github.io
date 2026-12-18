@@ -2363,7 +2363,8 @@ function planFactFallback(id, k, pl, toDs){
   const adj = ((S.teamBody && S.teamBody.salesAdj) || []).filter(a => a.date.startsWith(k) && a.date <= toDs).reduce((a, x) => a + ((x.to === id || x.to === tid) ? x.amount : (x.from === id || x.from === tid) ? -x.amount : 0), 0);
   if (!rows.length && !adj) return null;
   const sales = rows.reduce((a, r) => a + (+r[2] || 0), 0) + adj;
-  let planTo = 0; for (const [ds, d] of Object.entries(pl.days || {})) if (ds <= toDs) planTo += num(d.emp?.[id]);
+  // как у остальных продавцов: выполнение от личного плана на весь месяц
+  let planTo = basePlanOf(id, k) || num(pl.monthly?.[id]?.total); if (!planTo) for (const [ds, d] of Object.entries(pl.days || {})) if (ds <= toDs) planTo += num(d.emp?.[id]);
   const exec = planTo ? sales / planTo * 100 : null;
   const pf = probRate(id, empName(id), k);
   const pct = pf != null ? pf : (exec != null ? tierRate(pl, exec) : 0);
