@@ -1107,7 +1107,7 @@ setTimeout(loadPal, 500); setInterval(() => { if (document.visibilityState === "
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") loadPal(); });
 
 /* ========== база (сотрудники, расходы и т.д.) ========== */
-const COLS = ["employees","shifts","expenses","channels","tasks","empSales","attendance","schedule","plans","returnsLog"];
+const COLS = ["employees","shifts","expenses","channels","tasks","empSales","attendance","schedule","plans","returnsLog","fines"];
 function startDb(){
   if (!S.db){ S.dbState = "off"; render(); return; }
   let got = 0;
@@ -1116,7 +1116,7 @@ function startDb(){
     S.db.collection(c).onSnapshot(snap => {
       S.data[c] = snap.docs.map(d => ({id: d.id, ...d.data()}));
       if (c === "empSales") { S.rawEmpSales = S.data[c]; S.data[c] = palApply(S.rawEmpSales); }
-      if (!snap.metadata.fromCache){ got++; if (got >= COLS.length){ clearTimeout(timer); S.dbState = "ok"; } }
+      if (!snap.metadata.fromCache){ got++; if (got >= COLS.length){ clearTimeout(timer); S.dbState = "ok"; setTimeout(seedFines, 1500); } }
       if (S.dbState === "loading" && got > 0) S.dbState = "ok";
       scheduleRender();
     }, e => { clearTimeout(timer); S.dbState = "err:" + e.code; render(); });
@@ -1165,6 +1165,8 @@ const FORMS = {
     ["date","Дата","date",true],["type","Тип","select",true,["Возврат от клиента","Ошибка пробития","Обмен на другой товар"]],
     ["amount","Сумма, ₸","number",true],["processedBy","Кто провёл возврат на кассе","emp",true],["soldBy","Кто продал вещь (для возврата клиента)","emp"],
     ["item","Товар","text"],["note","Причина / комментарий","text"]]},
+  fines: {title: "Штраф", fields: [
+    ["date","Дата","date",true],["employeeId","Сотрудник","emp",true],["amount","Сумма штрафа, ₸","number",true],["note","Причина","text",true]]},
   goals: {title: "Цели на месяц", fields: [["monthRevenue","План выручки в месяц, ₸","number"],["monthProfit","План валовой прибыли, ₸","number"]]}
 };
 const NUMF = ["perHour","salary","perShift","percent","sales","amount","leads","orders","revenue","ads","monthRevenue","monthProfit"];
@@ -1246,8 +1248,9 @@ function payrollRange(from, to){
     let pct = num(e.percent), exec = null;
     if (ptd){ exec = sales / ptd * 100; pct = tierRate(pl, exec); }
     const pctPay = Math.max(0, sales) * pct / 100;
-    return {e, shifts, sales, returns, adj, pct, exec, planTo: ptd, repTo: r?.last, retDeduct: 0, pctPay, hours, hourPay, salaryPart, pay: salaryPart + num(e.perShift)*shifts + hourPay + pctPay, fromPaloma: !!r || !!adj};
-  }).filter(x => x.e.active !== "Не работает" || x.shifts || x.hours || x.sales || x.adj).sort((a,b)=>b.sales-a.sales);
+    const fine = finesOf(e, from, to);
+    return {e, shifts, sales, returns, adj, pct, exec, planTo: ptd, repTo: r?.last, retDeduct: 0, pctPay, hours, hourPay, salaryPart, fine, pay: salaryPart + num(e.perShift)*shifts + hourPay + pctPay - fine, fromPaloma: !!r || !!adj};
+  }).filter(x => x.e.active !== "Не работает" || x.shifts || x.hours || x.sales || x.adj || x.fine).sort((a,b)=>b.sales-a.sales);
 }
 function payroll(k){ return payrollRange(k + "-01", lastDay(k)); }
 function expensesFor(k){ return S.data.expenses.filter(x => inMonth(x.date, k)); }
@@ -1607,12 +1610,13 @@ function vTeam(){
   </div>
   <div class="card mt"><h3>Сотрудники · ${per}</h3>
     <div class="tbl"><table><thead><tr><th>Имя</th><th>Должность</th><th class="n">Смен</th><th class="n">Продано</th><th class="n">Возвраты</th><th class="n">Итого продаж</th><th class="n">План месяца</th><th class="n">За смену</th><th class="n">${interim?"Начислено (прогноз)":"К выплате"}</th><th></th></tr></thead><tbody>
-    ${pr.map((x,i)=>`<tr><td><b>${esc(x.e.name)}</b>${i===0&&x.sales?' <span class="pill green">лидер</span>':""}<div class="mini" style="max-width:150px"><i style="width:${totSales?x.sales/Math.max(...pr.map(y=>y.sales))*100:0}%"></i></div></td><td>${esc(x.e.role||"")} ${x.e.active==="Не работает"?'<span class="pill">не работает</span>':""}</td><td class="n">${x.shifts}</td><td class="n">${money(x.sales + x.returns)}</td><td class="n ${x.returns?"down":""}">${x.returns?"−"+money(x.returns):"—"}${x.returns&&(x.sales+x.returns)>0?`<div class="muted small">${(x.returns/(x.sales+x.returns)*100).toFixed(1)}% от продаж</div>`:""}${x.adj?`<div class="small" style="color:var(--green)">${x.adj>0?"+":"−"}${money(Math.abs(x.adj))} перенос по журналу</div>`:""}</td><td class="n"><b>${money(x.sales)}</b></td>${(()=>{ const mp = empMonthPlan(x.e, k); if (!mp) return `<td class="n"><span class="muted">—</span></td>`; const p = x.sales/mp*100, left = mp - x.sales; return `<td class="n"><b>${shortMoney(mp)}</b><div class="small"><b class="${p>=100?"up":""}">${p.toFixed(0)}%</b> выполнено</div><div class="muted small">${left>0?"осталось "+shortMoney(left):"план выполнен"}</div></td>`; })()}<td class="n">${x.shifts?shortMoney(x.sales/x.shifts):"—"}</td><td class="n"><b>${money(x.pay)}</b><div class="muted small">${[x.hourPay?`${x.hours.toLocaleString("ru-RU",{maximumFractionDigits:1})} ч × ${num(x.e.perHour)} = ${shortMoney(x.hourPay)}`:"", x.salaryPart?"оклад "+shortMoney(x.salaryPart):"", num(x.e.perShift)?"смены "+shortMoney(num(x.e.perShift)*x.shifts):"", x.pct?`${x.pct}% × ${shortMoney(Math.max(0,x.sales))}${x.returns?" (после возвратов)":""}`:""].filter(Boolean).join(" + ")}</div>${x.retDeduct?`<div class="small down">вычтено за возвраты −${money(x.retDeduct)}</div>`:""}${x.exec!=null?`<div class="small">план на ${fmtDate(to)}: ${(Math.floor(x.exec*10)/10).toLocaleString("ru-RU")}% → <span class="tier ${tierCls(planOf(k), x.exec)}">${x.pct}%</span>${interim?" · прогноз":""}</div>`:""}</td><td class="n"><button class="icon-btn" data-act="form" data-col="employees" data-id="${x.e.id}">Изменить</button></td></tr>`).join("") || `<tr><td colspan="10" class="empty">Добавьте сотрудников: имя, должность и схему оплаты (оклад, ставка за смену, % с продаж). Зарплата посчитается автоматически.</td></tr>`}
+    ${pr.map((x,i)=>`<tr><td><b>${esc(x.e.name)}</b>${i===0&&x.sales?' <span class="pill green">лидер</span>':""}<div class="mini" style="max-width:150px"><i style="width:${totSales?x.sales/Math.max(...pr.map(y=>y.sales))*100:0}%"></i></div></td><td>${esc(x.e.role||"")} ${x.e.active==="Не работает"?'<span class="pill">не работает</span>':""}</td><td class="n">${x.shifts}</td><td class="n">${money(x.sales + x.returns)}</td><td class="n ${x.returns?"down":""}">${x.returns?"−"+money(x.returns):"—"}${x.returns&&(x.sales+x.returns)>0?`<div class="muted small">${(x.returns/(x.sales+x.returns)*100).toFixed(1)}% от продаж</div>`:""}${x.adj?`<div class="small" style="color:var(--green)">${x.adj>0?"+":"−"}${money(Math.abs(x.adj))} перенос по журналу</div>`:""}</td><td class="n"><b>${money(x.sales)}</b></td>${(()=>{ const mp = empMonthPlan(x.e, k); if (!mp) return `<td class="n"><span class="muted">—</span></td>`; const p = x.sales/mp*100, left = mp - x.sales; return `<td class="n"><b>${shortMoney(mp)}</b><div class="small"><b class="${p>=100?"up":""}">${p.toFixed(0)}%</b> выполнено</div><div class="muted small">${left>0?"осталось "+shortMoney(left):"план выполнен"}</div></td>`; })()}<td class="n">${x.shifts?shortMoney(x.sales/x.shifts):"—"}</td><td class="n"><b>${money(x.pay)}</b>${x.fine?`<div class="small down">штрафы −${money(x.fine)}</div>`:""}<div class="muted small">${[x.hourPay?`${x.hours.toLocaleString("ru-RU",{maximumFractionDigits:1})} ч × ${num(x.e.perHour)} = ${shortMoney(x.hourPay)}`:"", x.salaryPart?"оклад "+shortMoney(x.salaryPart):"", num(x.e.perShift)?"смены "+shortMoney(num(x.e.perShift)*x.shifts):"", x.pct?`${x.pct}% × ${shortMoney(Math.max(0,x.sales))}${x.returns?" (после возвратов)":""}`:""].filter(Boolean).join(" + ")}</div>${x.retDeduct?`<div class="small down">вычтено за возвраты −${money(x.retDeduct)}</div>`:""}${x.exec!=null?`<div class="small">план на ${fmtDate(to)}: ${(Math.floor(x.exec*10)/10).toLocaleString("ru-RU")}% → <span class="tier ${tierCls(planOf(k), x.exec)}">${x.pct}%</span>${interim?" · прогноз":""}</div>`:""}</td><td class="n"><button class="icon-btn" data-act="form" data-col="employees" data-id="${x.e.id}">Изменить</button></td></tr>`).join("") || `<tr><td colspan="10" class="empty">Добавьте сотрудников: имя, должность и схему оплаты (оклад, ставка за смену, % с продаж). Зарплата посчитается автоматически.</td></tr>`}
     </tbody></table></div>
     <div class="note">${hasRep?"Продажи, возвраты и смены — из «Отчёта по сотрудникам» Paloma. Процент считает приложение по шкале выполнения личного плана (в Paloma процент с продаж отключён). ":""}К выплате = часы по табелю × оплата в час (или оклад) + процент от продаж.${interim?" Пока месяц не закончился, выполнение считается от плана на выбранную дату, поэтому процент и сумма — прогноз. Окончательно бонус считается по итогу месяца от личного плана месяца.":""} «Продано» — все продажи, «Возвраты» — оформленные этим сотрудником возвраты, «Итого продаж» = продано − возвраты; от него считаются план и процент. Paloma записывает возврат на того, кто его провёл. Часы считаются по табелю с учётом опозданий и ранних уходов. Каждый месяц: Paloma → Отчёты → «Отчёт по сотрудникам» → Excel → кнопка «Загрузить отчёт Paloma».</div>
   </div>
   ${vDaily(from, to)}
   ${vReturns(from, to, pr)}
+  ${vFines(from, to)}
   ${vTimesheet(k)}
   <div class="mt">
     <div class="card"><h3>Задачи команде <button class="btn sm" data-act="form" data-col="tasks">+ Задача</button></h3><div class="list">
@@ -1634,7 +1638,8 @@ function monthPayroll(k){
     const tg = S.teamBody && S.teamBody.teamGoals && S.teamBody.teamGoals[k], storeSum = rows.reduce((a, r) => a + (+r[2] || 0), 0), teamAdd = tg && storeSum >= tg.goal ? tg.bonus : 0;
     const pctv = plan ? sales / plan * 100 : null, rate = prob ? prob.rate : (plan ? tierRate(null, pctv) + teamAdd : 0), bonus = Math.max(0, sales) * rate / 100;
     let okl = e.fixed ? e.fixed : (e.hourly || 0) * (e.hours || 0); if (e.okl_override && e.okl_override.month === k) okl = e.okl_override.amount;
-    out.push({ name: e.name, okl, bonus, rate, pct: pctv, sales, total: okl + bonus });
+    const fine = finesOf({name: e.name}, k + "-01", lastDay(k));
+    out.push({ name: e.name, okl, bonus, rate, pct: pctv, sales, fine, total: okl + bonus - fine });
   });
   ((S.teamBody && S.teamBody.paidOut) || []).forEach(x => { const a = num(x.paid && x.paid[k]); if (a && !x.active) out.push({ name: x.name + " (уволен, расчёт)", okl: a, bonus: 0, rate: 0, pct: null, sales: salesOf(x.emp_id), total: a }); });
   return out;
@@ -1667,7 +1672,7 @@ function monthResultCard(k){
     ${line("Выручка по чекам Paloma", money(rev), "", true, "продажи бутика, возвраты вычтены; заказы Kaspi в чеки не входят")}
     ${line("+ Каспи Магазин (онлайн-заказы)", ks ? money(ksRev) : "нет данных", "", false, ks ? `${ks.orders} заказов, ${ks.items} вещей — по ценам Paloma (списания с пометкой Kaspi)` : "")}
     ${line("− Закуп товара", pur ? money(-purTot) : "нет данных", "", false, pur ? `${pur.count} поступлений в Paloma${pur.limited?" (показаны первые 100)":""}${sup?" · "+sup:""}` : "появится после обновления данных")}
-    ${line("− Зарплата сотрудников", money(-payTot), "", false, pay.map(x => `${esc(x.name)}: ${shortMoney(x.total)}${x.bonus?` (оклад ${shortMoney(x.okl)} + бонус ${String(x.rate).replace(".",",")}% ${shortMoney(x.bonus)})`:""}`).join("<br>"))}
+    ${line("− Зарплата сотрудников", money(-payTot), "", false, pay.map(x => `${esc(x.name)}: ${shortMoney(x.total)}${x.fine?` (штрафы −${shortMoney(x.fine)})`:""}${x.bonus?` (оклад ${shortMoney(x.okl)} + бонус ${String(x.rate).replace(".",",")}% ${shortMoney(x.bonus)})`:""}`).join("<br>"))}
     ${line("− Аренда", money(-rent), "", false, rentEx ? "из журнала расходов" : "3 400 000 ₸ в месяц")}
     ${line("− Коммуналка", money(-util), "", false, utilEx ? "из журнала расходов" : "оценка 300–400 тыс — внесите точную сумму как расход «Коммунальные и связь»")}
     ${line("− Таргет и реклама", money(-ads), "", false, adsEx ? "из журнала расходов" : "оценка 500 тыс – 1,2 млн — внесите точную сумму как расход «Реклама и таргет»")}
@@ -2121,6 +2126,34 @@ function vDaily(from, to){
 }
 
 /* ========== журнал возвратов ========== */
+/* ---------- штрафы ---------- */
+const fineName = f => f.name || empName(f.employeeId);
+function finesOf(e, from, to){
+  return (S.data.fines || []).filter(f => f.date >= from && f.date <= to && (e.id ? f.employeeId === e.id : fineName(f).trim().toLowerCase() === String(e.name||"").trim().toLowerCase())).reduce((a,f) => a + num(f.amount), 0);
+}
+function vFines(from, to){
+  const list = (S.data.fines || []).filter(f => f.date >= from && f.date <= to).sort((a,b)=>b.date.localeCompare(a.date) || fineName(a).localeCompare(fineName(b),"ru"));
+  const tot = list.reduce((a,f)=>a+num(f.amount),0);
+  return `<div class="card mt"><h3>Штрафы ${tot?`<span class="pill red">−${money(tot)}</span>`:""} <button class="btn sm" data-act="form" data-col="fines">+ Штраф</button></h3>
+    <div class="list">${list.map(f=>`<div class="row"><div class="nm"><b>${esc(fineName(f))}</b> · ${fmtDate(f.date)}<div class="muted small">${esc(f.note||"")}</div></div><div class="rt down">−${money(f.amount)}</div><button class="icon-btn" data-act="form" data-col="fines" data-id="${f.id}">Изменить</button></div>`).join("") || '<div class="empty">Штрафов за период нет</div>'}</div>
+    <div class="note">Штраф вычитается из суммы «К выплате» за месяц, в котором он выписан.</div></div>`;
+}
+async function seedFines(){
+  // разовая запись: штраф 1 200 ₸ каждому, кто был на смене 17.12.2026 — не отправили посылки Kaspi
+  const KEY = "kaspi-2026-12-17", D = "2026-12-17";
+  if (!S.db || seedFines.busy) return; seedFines.busy = true;
+  try {
+    const doc = await S.db.doc("settings/seeds").get(); const done = (doc.exists && doc.data()) || {};
+    if (done[KEY]) return;
+    if (!(S.data.employees || []).length) return;
+    let who = tsEmps().filter(e => dayFact(e.id, D).worked);
+    if (!who.length) who = tsEmps().filter(e => !/smm|контент|администр|руковод/i.test(e.role || ""));
+    for (const e of who) await S.db.collection("fines").add({date: D, employeeId: e.id, name: e.name, amount: 1200, note: "Не отправили посылки Kaspi — 3 посылки задержаны на 1 день", seed: KEY, updatedAt: Date.now()});
+    await S.db.doc("settings/seeds").set({...done, [KEY]: {at: Date.now(), names: who.map(e => e.name)}});
+    toast("Штрафы за 17.12 выписаны: " + who.map(e => e.name).join(", "));
+  } catch(e){} finally { seedFines.busy = false; }
+}
+
 function vReturns(from, to, pr){
   const list = S.data.returnsLog.filter(x => x.date >= from && x.date <= to).sort((a,b)=>b.date.localeCompare(a.date));
   const palomaRet = pr.reduce((a,x)=>a + (x.returns + (x.adj||0)), 0);
