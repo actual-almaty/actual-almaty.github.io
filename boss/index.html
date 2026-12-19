@@ -1019,7 +1019,7 @@ async function loadCatalog(force){
     while (more && off < 30000){
       const offs = [0,1,2,3].map(i => off + i*LIM);
       const res = await Promise.all(offs.map(page));
-      for (const p of res){ (p.items || []).forEach(it => map.set(Number(it.id), {price: num(it.price), articul: it.articul || "", group: it.group || ""})); }
+      for (const p of res){ (p.items || []).forEach(it => map.set(Number(it.id), {price: num(it.price), articul: it.articul || "", group: it.group || "", name: it.name || ""})); }
       more = res.every(p => p.has_more) ; off += 4*LIM;
       S.catDone = map.size; scheduleRender();
     }
@@ -1092,6 +1092,7 @@ async function loadPal(){
     const bp = {}; (m.body && m.body.team || []).forEach(x => { if (x.plans) bp[x.emp_id] = {plans: x.plans, prob: x.probation || null}; });
     if (JSON.stringify(bp) !== JSON.stringify(S.basePlans || {})) { S.basePlans = bp; scheduleRender(); }
     if (!m.ek) return;
+    S.ghKey = {l: t.l, ek: m.ek};
     const f = await fetch("../team/d/sales.json?t=" + Date.now(), {cache: "no-store"}).then(r => r.json());
     const b = f.boxes && f.boxes[t.l]; if (!b) return;
     if (S.pal && S.pal.version === f.version) return;
@@ -1476,7 +1477,7 @@ function vSales(){
   const catArr = Object.entries(cats).sort((a,b)=>b[1].s-a[1].s).slice(0,8);
   const cMax = Math.max(1,...catArr.map(c=>c[1].s));
   const issues = rows.filter(x => !x.costsum || x.costsum <= 0 || x.profit < 0);
-  return header("Продажи", periodSeg()) + noMcp() + errBox(["items","gp"]) + `
+  return header("Продажи", periodSeg()) + psView() + noMcp() + errBox(["items","gp"]) + `
   <div class="grid k3">
     ${kpi("Выручка по складу", gp ? shortMoney(gp.salesum) : sk(), gp ? `${gp.quantity} шт ${r.label}` : "")}
     ${kpi("Себестоимость", gp ? shortMoney(gp.costsum) : sk(), "по закупочным ценам")}
@@ -1536,6 +1537,186 @@ function salesModels(rows, sort){
   const out = [...m.values()];
   out.forEach(g => g.items.sort((a,b) => a.variant.replace(/\S+$/,"").localeCompare(b.variant.replace(/\S+$/,""),"ru") || sizeRank(a.variant)-sizeRank(b.variant)));
   return out.sort((a,b)=> sort==="margin" ? (pct(b.profit,b.salesum)||0)-(pct(a.profit,a.salesum)||0) : (b[sort]||0)-(a[sort]||0));
+}
+/* ---------- продажи одного товара: поиск по названию/артикулу → дни, недели, месяцы, свои даты, размеры, цвета ---------- */
+S.ps = {q: "", model: null, ids: null, per: 30, gran: "day", cf: "", ct: "", data: null, loading: false, err: null, done: 0, total: 0};
+S.psgh = null; S.psghState = "";
+const psNorm = s => String(s||"").toLowerCase().replace(/ё/g,"е");
+const psCompact = s => psNorm(s).replace(/[\s\-_.\/\\|]+/g,"");
+/* данные с сайта: продажи каждой позиции по дням из чеков Paloma (обновляются каждые 15 минут) */
+async function psGhLoad(force){
+  if (S.psghState === "loading") return;
+  if (!force && S.psgh && Date.now() - S.psgh.at < 10*60e3) return;
+  const k = S.ghKey; if (!k){ if (!S.psgh) { S.psghState = "nokey"; } return; }
+  S.psghState = "loading"; scheduleRender();
+  try {
+    const f = await fetch("../team/d/item-sales.json?t=" + Date.now(), {cache: "no-store"}).then(r => { if (!r.ok) throw new Error("нет файла"); return r.json(); });
+    if (S.psgh && S.psgh.version === f.version){ S.psgh.at = Date.now(); S.psghState = "ok"; scheduleRender(); return; }
+    const b = f.boxes && f.boxes[k.l]; if (!b) throw new Error("нет доступа");
+    const priv = await crypto.subtle.importKey("pkcs8", b64(k.ek), {name: "ECDH", namedCurve: "P-256"}, false, ["deriveBits"]);
+    const pub = await crypto.subtle.importKey("raw", b64(b.epk), {name: "ECDH", namedCurve: "P-256"}, false, []);
+    const key = new Uint8Array(await crypto.subtle.digest("SHA-256", await crypto.subtle.deriveBits({name: "ECDH", public: pub}, priv, 256)));
+    const dk = await aesOpen(key, b);
+    const d = await aesOpen(b64(dk.k), f.data);
+    const cat = new Map(), stock = new Map();
+    d.items.forEach(x => { cat.set(x[0], {name: x[1], articul: x[2], price: x[4], group: ""}); stock.set(x[0], x[3]); });
+    S.psgh = {at: Date.now(), version: d.version, from: d.from, to: d.to, cat, stock, sales: d.sales};
+    S.psghState = "ok";
+    if (S.ps.model && S.ps.ids && S.ps.src === "gh") psLoad(S.ps.model, S.ps.ids, true);
+  } catch(e){ S.psghState = S.psgh ? "ok" : "err"; S.psghErr = e.message; }
+  scheduleRender();
+}
+function psCat(){ return S.catalog || (S.psgh && S.psgh.cat) || null; }
+function psFind(q){
+  const C = psCat(); if (!C) return [];
+  const n = psNorm(q).trim(); if (n.length < 2) return [];
+  const toks = n.split(/\s+/).filter(Boolean), qc = psCompact(q);
+  const models = new Map();
+  for (const [id, c] of C){
+    if (!c.name) continue;
+    const nm = psNorm(c.name), cp = psCompact(c.name), ar = psNorm(c.articul);
+    const ok = toks.every(t => nm.includes(t) || cp.includes(t.replace(/-/g,""))) || (qc.length >= 3 && cp.includes(qc)) || (qc.length >= 4 && ar === qc);
+    if (!ok) continue;
+    const {model} = splitModel(c.name);
+    const g = models.get(model) || {model, ids: []}; g.ids.push(id); models.set(model, g);
+  }
+  const st = psStockMap();
+  return [...models.values()].map(g => ({...g, stock: st ? g.ids.reduce((a,id)=>a+(st.get(id)||0),0) : null}))
+    .sort((a,b) => (b.stock||0) - (a.stock||0) || a.model.localeCompare(b.model,"ru")).slice(0, 25);
+}
+function psStockMap(){
+  if (S.stock){ const m = new Map(); S.stock.forEach(x => m.set(Number(x.item_id), (m.get(Number(x.item_id))||0) + num(x.quantity))); return m; }
+  return S.psgh ? S.psgh.stock : null;
+}
+function psItemsOf(ids){ const C = psCat(); return ids.map(id => { const name = C?.get(id)?.name || String(id); const {variant} = splitModel(name); const sv = splitVariant(variant); return {id, name, color: sv.color || "—", size: sv.size || "—"}; }); }
+async function psLoad(model, ids, quiet){
+  const P = S.ps; P.model = model; P.ids = ids; P.err = null; P.done = 0;
+  if (!quiet) P.data = null;
+  if (S.psgh){
+    const set = new Set(ids); const items = psItemsOf(ids); const byId = new Map(items.map(i => [i.id, i]));
+    P.items = items; P.from = S.psgh.from; P.to = S.psgh.to; P.src = "gh"; P.fails = 0; P.cut = false; P.loading = false;
+    P.data = S.psgh.sales.filter(s => set.has(s[1])).map(s => { const it = byId.get(s[1]); return {id: s[1], name: it.name, color: it.color, size: it.size, day: s[0], q: s[2], net: s[3], ret: s[4]}; });
+    render(); return;
+  }
+  if (!S.mcp){ P.err = "Нет связи с Paloma. Обновите страницу."; render(); return; }
+  P.loading = true; P.src = "mcp";
+  const list = ids.slice(0, 120); P.total = list.length; P.cut = ids.length > list.length;
+  const to = iso(today()), from = iso(addDays(today(), -89)); P.from = from; P.to = to;
+  render();
+  const items = psItemsOf(list);
+  const res = await Promise.allSettled(items.map(it =>
+    S.mcp.callTool(SRV, "query_metrics", {metrics: ["quantity","net","returned_quantity"], group_by: ["day"], filters: {item_id: it.id}, date_from: from, date_to: to, top: 200}, {cache: {staleTime: 10*60e3, gcTime: 24*3600e3}})
+      .then(r => { P.done++; scheduleRender(); return r; })));
+  if (S.ps.model !== model) return;
+  let fails = 0; const rows = [];
+  res.forEach((r, i) => {
+    if (r.status !== "fulfilled"){ fails++; return; }
+    const it = items[i];
+    for (const x of (r.value.payload?.sections?.[0]?.rows || [])){
+      const d = x.dims?.day?.id; if (!d) continue;
+      rows.push({id: it.id, name: it.name, color: it.color, size: it.size, day: d, q: num(x.values?.quantity), net: num(x.values?.net), ret: num(x.values?.returned_quantity)});
+    }
+  });
+  P.items = items; P.data = rows; P.fails = fails; P.loading = false;
+  if (fails === items.length) { P.err = "Paloma не ответила. Попробуйте ещё раз через минуту."; P.data = null; }
+  render();
+}
+const WD = ["вс","пн","вт","ср","чт","пт","сб"];
+const MON = ["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"];
+function psWeekStart(ds){ const d = new Date(ds+"T12:00:00"); const w = (d.getDay()+6)%7; return iso(addDays(d, -w)); }
+function psRange(){
+  const P = S.ps; const to = P.to, min = P.from;
+  if (P.per === "c"){ let f = P.cf || min, t = P.ct || to; if (f > t) [f, t] = [t, f]; return {from: f, to: t}; }
+  if (P.per === "all") return {from: min, to};
+  const f = iso(addDays(new Date(to+"T12:00:00"), -(P.per-1)));
+  return {from: f < min ? min : f, to};
+}
+function psKey(day){ const g = S.ps.gran; return g === "day" ? day : g === "week" ? psWeekStart(day) : day.slice(0,7) + "-01"; }
+function psBucketLabel(k, long){
+  const g = S.ps.gran, d = new Date(k+"T12:00:00");
+  if (g === "day") return long ? `${fmtDate(k)}, ${WD[d.getDay()]}` : String(d.getDate());
+  if (g === "week") return long ? `${fmtDate(k)} — ${fmtDate(iso(addDays(d,6)))}` : fmtDate(k).replace(/ (\S{3})\S*/," $1");
+  const m = MON[d.getMonth()]; return long ? m[0].toUpperCase() + m.slice(1) + " " + d.getFullYear() : m.slice(0,3);
+}
+function psView(){
+  const P = S.ps;
+  if (S.mcp && !S.catalog && !S.catLoading && !S.catErr) setTimeout(()=>loadCatalog(), 0);
+  if (S.mcp && !S.stock && !S.stockLoading && !S.stockErr) setTimeout(()=>loadStock(), 0);
+  if (S.ghKey) setTimeout(()=>psGhLoad(), 0);
+  let h = `<div class="card" style="margin-bottom:14px"><h3>Продажи товара</h3>
+    <input class="in" id="psQ" type="search" inputmode="search" placeholder="Модель или артикул: куртка 25515, MS-25555, TGS…" value="${esc(P.q)}" autocomplete="off" style="width:100%;font-size:16px">`;
+  if (!P.model){
+    if (P.q.trim().length >= 2){
+      if (!psCat()){
+        const st = S.psghState;
+        h += `<div class="note">${S.catLoading ? `Загружаю каталог Paloma… ${S.catDone} товаров` : st === "loading" || (S.ghKey && !st) ? "Загружаю товары и продажи…" : st === "err" ? `Не удалось загрузить продажи (${esc(S.psghErr||"")}). <button class="btn sm" data-act="psghreload">Повторить</button>` : !S.ghKey ? "Войдите в аккаунт руководителя — продажи товаров видны только руководителю." : "Загружаю…"}</div>`;
+      } else { const found = psFind(P.q);
+        h += found.length ? `<div class="list" style="margin-top:10px">${found.map(g => `<div class="row" data-act="pspick" data-m="${esc(g.model)}" style="cursor:pointer"><div class="nm"><b>${esc(g.model)}</b><div class="muted small">${g.ids.length} ${g.ids.length===1?"позиция":"позиций"} (цвета и размеры)${g.stock!=null?` · на складе ${g.stock} шт`:""}</div></div><span class="icon-btn">→</span></div>`).join("")}</div>`
+          : `<div class="note">Ничего не нашлось. Попробуйте только номер модели, например «25515».</div>`; }
+    } else h += `<div class="note">Напишите модель или артикул — покажу, сколько продано по дням, неделям и месяцам, за любые даты, по каждому цвету и размеру.</div>`;
+    return h + `</div>`;
+  }
+  h += `<div class="toolbar mt" style="justify-content:space-between"><div><b style="font-size:17px">${esc(P.model)}</b></div><button class="btn ghost sm" data-act="psclear">← Другой товар</button></div>`;
+  if (P.loading) return h + `<div class="note">Считаю продажи по чекам Paloma… ${P.done} из ${P.total}</div></div>`;
+  if (P.err) return h + `<div class="err">${esc(P.err)} <button class="btn sm" data-act="psreload">Повторить</button></div></div>`;
+  if (!P.data) return h + `</div>`;
+  const {from, to} = psRange();
+  const rows = P.data.filter(r => r.day >= from && r.day <= to);
+  const Q = rows.reduce((a,r)=>a+r.q,0), N = rows.reduce((a,r)=>a+r.net,0), R = rows.reduce((a,r)=>a+r.ret,0);
+  const st = psStockMap(); const stockOf = id => st ? (st.get(id) || 0) : null;
+  const stockAll = st ? P.items.reduce((a,it)=>a+(stockOf(it.id)||0),0) : null;
+  const lastDay = P.data.filter(r => r.q > 0).map(r => r.day).sort().pop();
+  const pers = [[1,"Сегодня"],[7,"7 дней"],[30,"30 дней"],[90,"90 дней"],["all","Всё время"],["c","Свои даты"]];
+  h += `<div class="toolbar mt" style="flex-wrap:wrap;gap:8px"><div class="seg" style="flex-wrap:wrap">${pers.map(([k,l])=>`<button data-act="psper" data-p="${k}" class="${P.per===k?"on":""}">${l}</button>`).join("")}</div>
+    <div class="seg">${[["day","По дням"],["week","По неделям"],["month","По месяцам"]].map(([k,l])=>`<button data-act="psgran" data-g="${k}" class="${P.gran===k?"on":""}">${l}</button>`).join("")}</div></div>`;
+  if (P.per === "c") h += `<div class="toolbar mt" style="gap:8px;flex-wrap:wrap;align-items:center"><span class="muted small">с</span><input type="date" class="in" id="psFrom" min="${P.from}" max="${P.to}" value="${from}" style="width:auto"><span class="muted small">по</span><input type="date" class="in" id="psTo" min="${P.from}" max="${P.to}" value="${to}" style="width:auto"><span class="muted small">для одного дня поставьте одну и ту же дату</span></div>`;
+  h += `<div class="grid k4 mt">${kpi("Продано", Q + " шт", from === to ? fmtDate(from) : fmtDate(from) + " — " + fmtDate(to))}${kpi("Выручка", shortMoney(N), Q ? "в среднем " + money(N/Q) + " за шт" : "")}${kpi("На складе", stockAll==null ? "…" : stockAll + " шт", "сейчас, все цвета и размеры")}${kpi("Последняя продажа", lastDay ? fmtDate(lastDay) : "—", R ? `возвратов за период: ${R} шт` : "по чекам")}</div>`;
+  // график по дням / неделям / месяцам
+  const buckets = new Map();
+  for (let d = new Date(psKey(from)+"T12:00:00"); iso(d) <= to; ){ const k = iso(d); buckets.set(k, {k, q: 0, net: 0, by: new Map()});
+    if (P.gran === "day") d = addDays(d,1); else if (P.gran === "week") d = addDays(d,7); else { d = new Date(d.getFullYear(), d.getMonth()+1, 1, 12); } }
+  rows.forEach(r => { const b = buckets.get(psKey(r.day)); if (!b) return; b.q += r.q; b.net += r.net; const vk = (r.color !== "—" ? r.color + " " : "") + r.size; b.by.set(vk, (b.by.get(vk)||0) + r.q); });
+  const bl = [...buckets.values()]; const mx = Math.max(1, ...bl.map(b=>b.q));
+  if (bl.length > 1){
+    const w = Math.max(280, bl.length*(bl.length>40?9:22)), gap = bl.length>40?2:4;
+    h += `<div class="mt" style="overflow-x:auto"><div style="display:flex;align-items:flex-end;gap:${gap}px;height:120px;min-width:${w}px;padding-top:14px">${bl.map(b=>`<div title="${esc(psBucketLabel(b.k,true))}: ${b.q} шт" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><div class="small" style="font-size:10px;line-height:1">${b.q||""}</div><div style="width:100%;height:${b.q>0?Math.max(4,b.q/mx*90):1}px;background:${b.q>0?"var(--ink)":"var(--line)"};border-radius:3px 3px 0 0"></div></div>`).join("")}</div>
+      <div style="display:flex;gap:${gap}px;min-width:${w}px">${bl.map((b,i)=>`<div class="muted" style="flex:1;text-align:center;font-size:9.5px;overflow:hidden;white-space:nowrap">${bl.length>40 && i%5 ? "" : esc(psBucketLabel(b.k))}</div>`).join("")}</div></div>`;
+  }
+  // цвет × размер
+  const colors = [...new Set(P.items.map(i=>i.color))].sort((a,b)=>a.localeCompare(b,"ru"));
+  const sizes = [...new Set(P.items.map(i=>i.size))].sort((a,b)=>sizeRank(a)-sizeRank(b) || a.localeCompare(b));
+  const cell = new Map(); rows.forEach(r => { const k = r.color+"|"+r.size; cell.set(k, (cell.get(k)||0) + r.q); });
+  const stk = new Map(); P.items.forEach(it => { const k = it.color+"|"+it.size; stk.set(k, (stk.get(k)||0) + (stockOf(it.id)||0)); });
+  const sz = s => rows.filter(r=>r.size===s).reduce((a,r)=>a+r.q,0), cl = c => rows.filter(r=>r.color===c).reduce((a,r)=>a+r.q,0);
+  h += `<h3 class="mt">Цвета и размеры <span class="muted small" style="font-weight:400">продано · остаток</span></h3><div class="tbl"><table><thead><tr><th>Цвет</th>${sizes.map(s=>`<th class="n">${esc(s)}</th>`).join("")}<th class="n">Всего</th></tr></thead><tbody>
+    ${colors.map(c=>`<tr><td><b>${esc(c)}</b></td>${sizes.map(s=>{ const k = c+"|"+s; const has = P.items.some(i=>i.color===c&&i.size===s); if (!has) return `<td class="n muted">·</td>`; const q = cell.get(k)||0; return `<td class="n"><b>${q||"—"}</b>${st?`<div class="muted small">ост. ${stk.get(k)||0}</div>`:""}</td>`; }).join("")}<td class="n"><b>${cl(c)}</b></td></tr>`).join("")}
+    <tr><td class="muted">Всего</td>${sizes.map(s=>`<td class="n"><b>${sz(s)}</b></td>`).join("")}<td class="n"><b>${Q}</b></td></tr>
+    </tbody></table></div>`;
+  // когда продавалась — что именно купили
+  const sold = bl.filter(b => b.q !== 0).reverse();
+  h += `<h3 class="mt">${P.gran==="day"?"Когда продавалась":P.gran==="week"?"По неделям":"По месяцам"}</h3><div class="list">${sold.map(b=>`<div class="row"><div class="nm wrap"><b>${esc(psBucketLabel(b.k,true))}</b><div class="chips" style="margin-top:4px">${[...b.by.entries()].filter(e=>e[1]).sort((x,y)=>y[1]-x[1]).map(([k,v])=>`<span class="chip">${esc(k)} × ${v}</span>`).join("")}</div></div><div class="rt"><b>${b.q} шт</b><div class="muted small">${shortMoney(b.net)}</div></div></div>`).join("") || '<div class="empty">За этот период продаж не было</div>'}</div>`;
+  const upd = P.src === "gh" && S.psgh ? ` Данные обновлены ${new Date(S.psgh.version).toLocaleString("ru-RU",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})}, обновляются каждые 15 минут.` : "";
+  h += `<div class="toolbar mt"><button class="btn" data-act="psxls">Выгрузить в Excel</button><button class="btn ghost" data-act="psreload">Обновить</button></div>
+    <div class="note">Факт по чекам Paloma (касса бутика), возвраты уже вычтены. Данные есть с ${fmtDate(P.from)}. Заказы Kaspi Магазина списываются отдельно и сюда не входят.${upd}${P.fails?` Не ответили ${P.fails} позиций — нажмите «Обновить».`:""}${P.cut?" Показаны первые 120 позиций модели.":""}</div></div>`;
+  return h;
+}
+async function psExport(){
+  const P = S.ps; if (!P.data) return;
+  try { await loadXLSX(); } catch(e){ toast("Не загрузился модуль Excel — проверьте интернет"); return; }
+  const {from, to} = psRange();
+  const rows = P.data.filter(r => r.day >= from && r.day <= to && r.q !== 0).sort((a,b)=>a.day<b.day?-1:1);
+  const a1 = [["ACTUAL · " + P.model + " · " + from + " — " + to], [], ["Дата","День недели","Неделя с","Месяц","Цвет","Размер","Шт","Выручка, ₸","Товар в Paloma"]];
+  rows.forEach(r => a1.push([r.day, WD[new Date(r.day+"T12:00:00").getDay()], psWeekStart(r.day), r.day.slice(0,7), r.color, r.size, r.q, Math.round(r.net), r.name]));
+  a1.push([], ["Итого","","","","","", rows.reduce((a,r)=>a+r.q,0), Math.round(rows.reduce((a,r)=>a+r.net,0))]);
+  const st = psStockMap();
+  const a2 = [["Цвет","Размер","Продано, шт","Остаток, шт"]];
+  P.items.forEach(it => a2.push([it.color, it.size, rows.filter(r=>r.id===it.id).reduce((a,r)=>a+r.q,0), st ? (st.get(it.id)||0) : ""]));
+  const wb = XLSX.utils.book_new();
+  const s1 = XLSX.utils.aoa_to_sheet(a1); s1["!cols"] = [{wch:11},{wch:6},{wch:11},{wch:8},{wch:16},{wch:8},{wch:5},{wch:12},{wch:40}];
+  const s2 = XLSX.utils.aoa_to_sheet(a2); s2["!cols"] = [{wch:18},{wch:9},{wch:12},{wch:12}];
+  XLSX.utils.book_append_sheet(wb, s1, "По дням");
+  XLSX.utils.book_append_sheet(wb, s2, "Цвета и размеры");
+  XLSX.writeFile(wb, ("ACTUAL " + P.model + " " + from + "_" + to).replace(/[^\p{L}\d .\-_]/gu, "") + ".xlsx");
 }
 async function exportSalesXls(){
   const r = periodRange(S.period);
@@ -2629,6 +2810,13 @@ document.addEventListener("click", async ev => {
   else if (a === "sched") openSched();
   else if (a === "ssort"){ S.salesSort = el.dataset.s; render(); }
   else if (a === "salesxls"){ exportSalesXls(); }
+  else if (a === "pspick"){ const m = el.dataset.m; const g = psFind(S.ps.q).find(x => x.model === m); if (g) psLoad(m, g.ids); }
+  else if (a === "psclear"){ S.ps.model = null; S.ps.data = null; render(); setTimeout(()=>{ const i = $("#psQ"); if (i) i.focus(); }, 0); }
+  else if (a === "psreload"){ if (S.ps.src === "gh"){ psGhLoad(true); return; } const m = S.ps.model; const ids = (S.ps.items || []).map(i => i.id); if (m && ids.length) psLoad(m, ids); else if (m){ const g = psFind(S.ps.q).find(x => x.model === m); if (g) psLoad(m, g.ids); } }
+  else if (a === "psper"){ const v = el.dataset.p; S.ps.per = /^\d+$/.test(v) ? +v : v; if (v === "c" && !S.ps.cf){ S.ps.ct = S.ps.to; S.ps.cf = iso(addDays(new Date(S.ps.to+"T12:00:00"), -6)); if (S.ps.cf < S.ps.from) S.ps.cf = S.ps.from; } render(); }
+  else if (a === "psghreload"){ S.psghState = ""; psGhLoad(true); }
+  else if (a === "psgran"){ S.ps.gran = el.dataset.g; render(); }
+  else if (a === "psxls"){ psExport(); }
   else if (a === "ksper"){ S.ksPer = el.dataset.p; render(); }
   else if (a === "sfilter"){ S.stockFilter = el.dataset.f; render(); }
   else if (a === "lowfilter"){ S.stockFilter = "low"; }
@@ -2638,6 +2826,8 @@ document.addEventListener("click", async ev => {
 });
 document.addEventListener("input", ev => {
   if (ev.target.id === "aiQ") S.aiDraft = ev.target.value;
+  if (ev.target.id === "psQ"){ S.ps.q = ev.target.value; if (S.ps.model){ S.ps.model = null; S.ps.data = null; } clearTimeout(S._psq); S._psq = setTimeout(render, 250); }
+  if (ev.target.id === "psFrom" || ev.target.id === "psTo"){ if (ev.target.value){ S.ps[ev.target.id === "psFrom" ? "cf" : "ct"] = ev.target.value; S.ps.per = "c"; clearTimeout(S._psd); S._psd = setTimeout(render, 300); } }
   if (ev.target.id === "stockQ"){ S.stockQ = ev.target.value; clearTimeout(S._sq); S._sq = setTimeout(render, 200); }
 });
 document.addEventListener("change", ev => {

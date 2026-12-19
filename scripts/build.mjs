@@ -122,6 +122,7 @@ async function loadStock() {
   }
   console.log('Строк остатков:', rows.length, '| способ:', mode, '| продано сегодня позиций:', Object.keys(sold).length, '| поправлено с учётом чеков:', adj);
   try { await writeTeamSales(call, today); } catch (e) { console.error('Продажи сотрудников не обновились:', e.message); }
+  try { await writeItemSales(call, today, rows); } catch (e) { console.error('Продажи по товарам не обновились:', e.message); }
   return rows;
 }
 
@@ -276,6 +277,59 @@ async function writeTeamSales(call, today) {
   }
   fs.writeFileSync('team/d/sales.json', JSON.stringify({ version, from, to: today, boxes }));
   console.log('Продажи сотрудников из Paloma:', rows.length, 'строк, с', from, 'по', today, '| Каспи:', Object.entries(kaspi).map(([m, v]) => m + ' ' + v.revenue + ' (' + v.orders + ' зак.)').join(', '), '| закуп:', Object.entries(purchases).map(([m, v]) => m + ' ' + v.total + ' (' + v.count + ' док.)').join(', ') || 'нет');
+}
+
+// Продажи каждого товара (позиции: цвет + размер) по дням из чеков Paloma — для поиска «Продажи товара»
+// в кабинете руководителя. Данные шифруются одним ключом, ключ — личным ключом каждого руководителя.
+async function writeItemSales(call, today, stockRows) {
+  const kp = 'team/d/sales-keys.json';
+  if (!fs.existsSync(kp)) return;
+  const keys = JSON.parse(fs.readFileSync(kp, 'utf8'));
+  const START = '2026-10-01'; // с октября 2026 продажи ведутся в Paloma
+  const addD = (s, n) => { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  let from = addD(today, -364); if (from < START) from = START;
+  const sales = [];
+  for (let a = from; a <= today; a = addD(a, 90)) {
+    const b = addD(a, 89) < today ? addD(a, 89) : today;
+    for (let offset = 0, n = 0; n < 60; n++) {
+      const sc = await call('query_metrics', { metrics: ['quantity', 'net', 'returned_quantity'], group_by: ['day', 'item'], date_from: a, date_to: b, top: 200, offset });
+      if (sc.success === false) throw new Error(sc.message || sc.reason || 'нет данных');
+      const sec = (sc.sections || [])[0] || {};
+      for (const r of (sec.rows || [])) {
+        const day = r.dims?.day?.id, id = Number(r.dims?.item?.id);
+        if (!day || !id) continue;
+        sales.push([day, id, Number(r.values?.quantity || 0), Math.round(Number(r.values?.net || 0)), Number(r.values?.returned_quantity || 0)]);
+      }
+      if (!sec.has_more) break;
+      offset = sec.next_offset;
+      await sleep(150);
+    }
+  }
+  const qty = {}; for (const s of (stockRows || [])) qty[String(s.json.item_id)] = (qty[String(s.json.item_id)] || 0) + Number(s.json.quantity || 0);
+  const sold = new Set(sales.map(s => s[1]));
+  const items = [], seen = new Set();
+  for (const p of pages) for (const it of (p.json.data || [])) {
+    if (!it || it.id == null || !it.name) continue;
+    const id = Number(it.id); if (seen.has(id)) continue;
+    if (it.deleted === true && !sold.has(id)) continue;
+    seen.add(id);
+    items.push([id, String(it.name).replace(/\\+/g, '/').replace(/\s+/g, ' ').trim(), String(it.articul || ''), qty[String(id)] || 0, Math.round(Number(it.price) || 0)]);
+  }
+  if (sales.length === 0 && items.length < 100) throw new Error('пустые данные — файл не трогаем');
+  const version = new Date().toISOString();
+  const dk = crypto.randomBytes(32), iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', dk, iv);
+  const ct = Buffer.concat([c.update(JSON.stringify({ version, from, to: today, items, sales }), 'utf8'), c.final(), c.getAuthTag()]);
+  const boxes = {};
+  for (const [login, k] of Object.entries(keys)) {
+    if (login.startsWith('_') || !k.pub || k.role !== 'admin') continue;
+    const ecdh = crypto.createECDH('prime256v1'); ecdh.generateKeys();
+    const key = crypto.createHash('sha256').update(ecdh.computeSecret(Buffer.from(k.pub, 'base64'))).digest();
+    const iv2 = crypto.randomBytes(12); const c2 = crypto.createCipheriv('aes-256-gcm', key, iv2);
+    const ct2 = Buffer.concat([c2.update(JSON.stringify({ k: dk.toString('base64') }), 'utf8'), c2.final(), c2.getAuthTag()]);
+    boxes[login] = { epk: ecdh.getPublicKey().toString('base64'), iv: iv2.toString('base64'), ct: ct2.toString('base64') };
+  }
+  fs.writeFileSync('team/d/item-sales.json', JSON.stringify({ version, from, to: today, boxes, data: { iv: iv.toString('base64'), ct: ct.toString('base64') } }));
+  console.log('Продажи по товарам:', sales.length, 'строк с', from, 'по', today, '| позиций в каталоге:', items.length);
 }
 
 // Остатки для кабинета сотрудников: шифруются публичным ключом, открыть могут только сотрудники
