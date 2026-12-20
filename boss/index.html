@@ -189,7 +189,7 @@ body.ny main:before{content:"";display:block;height:8px;margin:-30px -36px 22px;
 @media (max-width:820px){body.ny main:before{margin:-16px -16px 16px}}
 </style>
 <script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
-(function(){var V="20261210163930";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+(function(){var V="20261220225122";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
 setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
@@ -1279,10 +1279,35 @@ function scheduleRender(){ if (rq) return; rq = requestAnimationFrame(()=>{ rq =
 function navHTML(){
   return VIEWS.map(([k,l]) => `<a href="#${k}" class="${S.view===k?"on":""}">${ICONS[k]}<span>${l}</span></a>`).join("") + TASKS_LINK;
 }
+/* бережная перерисовка: меняем только то, что изменилось — поле поиска, клавиатура и прокрутка не сбрасываются */
+function morphAttrs(a, b){
+  for (const at of [...a.attributes]) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+  for (const at of [...b.attributes]) if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
+}
+function morphNode(a, b){
+  if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName){ a.replaceWith(b); return; }
+  if (a.nodeType !== 1){ if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+  const focused = a === document.activeElement;
+  if (a.nodeName === "INPUT" || a.nodeName === "TEXTAREA"){
+    if (focused){ for (const at of [...b.attributes]) if (at.name !== "value" && a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value); return; }
+    morphAttrs(a, b);
+    if (a.nodeName === "TEXTAREA"){ if (a.value !== b.value) a.value = b.value; }
+    else if (a.type === "checkbox" || a.type === "radio"){ a.checked = b.checked; }
+    else if (a.type !== "file" && a.value !== b.value) a.value = b.value;
+    return;
+  }
+  morphAttrs(a, b); morphKids(a, b);
+  if (a.nodeName === "SELECT" && !focused) a.selectedIndex = b.selectedIndex;
+}
+function morphKids(a, b){
+  const na = [...a.childNodes], nb = [...b.childNodes];
+  for (let i = 0; i < nb.length; i++){ if (i < na.length) morphNode(na[i], nb[i]); else a.appendChild(nb[i]); }
+  for (let i = nb.length; i < na.length; i++) na[i].remove();
+}
 function render(){
   try{ bossSeason(); }catch(e){}
-  $("#nav").innerHTML = navHTML();
-  $("#tabbar").innerHTML = VIEWS.map(([k,l]) => `<a href="#${k}" class="${S.view===k?"on":""}">${ICONS[k]}<span>${l}</span></a>`).join("") + TASKS_LINK;
+  { const t = document.createElement("div"); t.innerHTML = navHTML(); morphKids($("#nav"), t); }
+  { const t = document.createElement("div"); t.innerHTML = VIEWS.map(([k,l]) => `<a href="#${k}" class="${S.view===k?"on":""}">${ICONS[k]}<span>${l}</span></a>`).join("") + TASKS_LINK; morphKids($("#tabbar"), t); }
   const fr = S.fresh ? "обновлено " + new Date(S.fresh).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}) : "";
   $("#mfresh").textContent = fr;
   const active = document.activeElement; const keepId = active && active.id; const sel = keepId && active.selectionStart;
@@ -1293,11 +1318,12 @@ function render(){
     const sx = [...document.querySelectorAll("#view .tbl")].map(t => t.scrollLeft), sy = window.scrollY, same = S._lastView === S.view;
     let html; try { html = ({plan: vPlan, home: vHome, sales: vSales, stock: vStock, goods: vGoods, team: vTeam, money: vMoney, channels: vChannels, kaspi: vKaspi, ai: vAI}[S.view] || vHome)(); }
     catch(e){ console.error(e); try{ window.ACTUAL_ERR && ACTUAL_ERR.report(e.message, e.stack); }catch(x){} html = header("Раздел не открылся") + `<div class="err">Ошибка уже отправлена Claude на исправление.<br><button class="btn" style="margin-top:10px" onclick="ACTUAL_ERR.refresh()">Обновить</button></div>`; }
-    $("#view").innerHTML = html;
-    if (same){ document.querySelectorAll("#view .tbl").forEach((t, i) => { if (sx[i]) t.scrollLeft = sx[i]; }); if (Math.abs(window.scrollY - sy) > 2) window.scrollTo(0, sy); }
+    if (same && $("#view").firstChild){ const tmp = document.createElement("div"); tmp.innerHTML = html; morphKids($("#view"), tmp); }
+    else $("#view").innerHTML = html;
+    if (same && false){ document.querySelectorAll("#view .tbl").forEach((t, i) => { if (sx[i]) t.scrollLeft = sx[i]; }); if (Math.abs(window.scrollY - sy) > 2) window.scrollTo(0, sy); }
     S._lastView = S.view;
   }
-  if (keepId && document.getElementById(keepId)){ const el = document.getElementById(keepId); el.focus(); try{ el.setSelectionRange(sel, sel); }catch(e){} }
+  if (keepId && document.getElementById(keepId) && document.activeElement !== document.getElementById(keepId)){ const el = document.getElementById(keepId); el.focus(); try{ el.setSelectionRange(sel, sel); }catch(e){} }
 }
 function header(title, extra){
   const hr = new Date().getHours();
@@ -1644,7 +1670,7 @@ function psView(){
   if (S.mcp && !S.stock && !S.stockLoading && !S.stockErr) setTimeout(()=>loadStock(), 0);
   if (S.ghKey) setTimeout(()=>psGhLoad(), 0);
   let h = `<div class="card" style="margin-bottom:14px"><h3>Продажи товара</h3>
-    <input class="in" id="psQ" type="search" inputmode="search" placeholder="Модель или артикул: куртка 25515, MS-25555, TGS…" value="${esc(P.q)}" autocomplete="off" style="width:100%;font-size:16px">`;
+    <input class="in" id="psQ" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" type="search" inputmode="search" placeholder="Модель или артикул: куртка 25515, MS-25555, TGS…" value="${esc(P.q)}" autocomplete="off" style="width:100%;font-size:16px">`;
   if (!P.model){
     if (P.q.trim().length >= 2){
       if (!psCat()){
@@ -1773,7 +1799,7 @@ function vStock(){
   <div class="card mt">
     <div class="toolbar" style="margin-bottom:12px">
       <div class="seg">${[["all","Все"],["low","Заканчиваются"],["stale","Не продавались 30 дней"]].map(([k,l])=>`<button data-act="sfilter" data-f="${k}" class="${S.stockFilter===k?"on":""}">${l}</button>`).join("")}</div>
-      <input class="in" id="stockQ" placeholder="Поиск по названию или артикулу" value="${esc(S.stockQ)}" style="max-width:320px">
+      <input class="in" id="stockQ" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Поиск по названию или артикулу" value="${esc(S.stockQ)}" style="max-width:320px">
     </div>
     <div class="tbl"><table><thead><tr><th>Товар</th><th class="n">Остаток</th><th class="n">Цена продажи</th><th class="n">Закупочная</th><th class="n">Наценка</th><th class="n">Продано за 30 дн.</th></tr></thead><tbody>
     ${list.slice(0,150).map(x=>{ const s = sm.get(Number(x.item_id)); const c = ci(x); const buy = num(x.last_income_price) || (num(x.quantity) ? num(x.costsum)/num(x.quantity) : 0); const mk = c && c.price && buy ? (c.price/buy-1)*100 : null; return `<tr><td>${esc(x.item)}${c?.articul?`<div class="muted small">арт. ${esc(c.articul)}</div>`:""}</td><td class="n">${num(x.quantity)} шт</td><td class="n"><b>${c ? (c.price ? money(c.price) : '<span class="pill">нет цены</span>') : (S.catLoading ? '<span class="muted">…</span>' : "—")}</b></td><td class="n">${money(buy)}</td><td class="n">${mk==null?"—":`<span class="${mk<50?"down":""}">${mk.toFixed(0)}%</span>`}</td><td class="n">${s?s.quantity+" шт":'<span class="muted">—</span>'}</td></tr>`; }).join("") || `<tr><td colspan="6" class="empty">${S.stockLoading||(!S.stock&&S.mcp)?"Загружаю остатки…":"Ничего не найдено"}</td></tr>`}
