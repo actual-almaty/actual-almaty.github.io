@@ -165,7 +165,7 @@ body.ny .snow{mix-blend-mode:normal;filter:drop-shadow(0 0 1px rgba(120,140,170,
 @media (prefers-reduced-motion:reduce){.fx{display:none}}
 </style>
 <script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
-(function(){var V="20261210163930";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+(function(){var V="20261220225145";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
 setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
@@ -303,13 +303,15 @@ function refresh(){
     S.loading=false;
     if(j.ok){ S.boot=j; LS.set("at_boot",j); if(!S.stock || S.stock.version!==j.stockVersion) loadStock(); if(j.qtyVersion && (!S.qty || S.qty.version!==j.qtyVersion)) loadQty(); }
     else if(j.error==="net") toast("Нет интернета. Показаны сохранённые данные.");
-    render();
+    if(!softStock()) render(); else renderHeader();
   }).catch(function(){ S.loading=false; });
 }
 var stockLoading=false;
+/* если экран поиска уже открыт — обновляем только список, поле поиска и клавиатуру не трогаем */
+function softStock(){ if(S.tab==="stock" && S.boot && $("#sq") && $("#res")){ drawRes(); return true; } return false; }
 function loadStock(){
-  if(stockLoading) return; stockLoading=true; if(S.tab==="stock") render();
-  api("stock").then(function(j){ stockLoading=false; if(j.ok&&Array.isArray(j.rows)){ S.stock={version:j.version,synced:j.synced,rows:j.rows}; LS.set("at_stock",S.stock); idx=null; } else if(j.error==="net"){ toast("Не удалось загрузить остатки"); } if(S.tab==="stock") render(); }).catch(function(){stockLoading=false;});
+  if(stockLoading) return; stockLoading=true; if(S.tab==="stock" && !softStock()) render();
+  api("stock").then(function(j){ stockLoading=false; if(j.ok&&Array.isArray(j.rows)){ S.stock={version:j.version,synced:j.synced,rows:j.rows}; LS.set("at_stock",S.stock); idx=null; } else if(j.error==="net"){ toast("Не удалось загрузить остатки"); } if(S.tab==="stock" && !softStock()) render(); }).catch(function(){stockLoading=false;});
 }
 
 var qtyLoading=false;
@@ -609,7 +611,7 @@ function searchStock(q){
 }
 function renderStock(){
   if(S.token && (!S.qty || Date.now()-(S.qty.checked||0)>2*60*1000)) loadQty();
-  var h='<div class="search"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="sq" type="search" inputmode="search" placeholder="Артикул, название или штрихкод" value="'+esc(S.q)+'" autocomplete="off" autocorrect="off" spellcheck="false">'+
+  var h='<div class="search"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="sq" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Артикул, название или штрихкод" value="'+esc(S.q)+'" autocomplete="off" autocorrect="off" spellcheck="false">'+
   '<label class="toggle"><input type="checkbox" id="only" '+(S.onlyStock?"checked":"")+'> Только в наличии</label></div><div id="res"></div>';
   $("#view").innerHTML=h;
   var inp=$("#sq"); var tmr;
