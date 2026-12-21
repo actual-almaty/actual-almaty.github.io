@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Золотой костюм</title>
+<meta property="og:title" content="Золотой костюм — игра для компании">
+<meta property="og:description" content="Каждый со своего телефона: обманывайте, смешите, угадывайте и заберите золотой костюм.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0d0b08">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d0b08'/%3E%3Cpath d='M5 30 9 9l7 6 7-6 4 21z' fill='%23dcb558'/%3E%3Cpath d='m12 11 4 14 4-14-4 4z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600&family=Oswald:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0d0b08;--pan:#1d1913;--ink:#f7f0e0;--mut:#bcb09a;--gold:#dcb558;--iv:#f4ead4;--red:#b23127;--dk:#17120a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;min-height:100%}
+body{background:radial-gradient(120% 60% at 50% 0,#4a3714 0,#1b150b 48%,var(--bg) 75%) fixed var(--bg);color:var(--ink);font:17px/1.45 "Golos Text",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+#app{max-width:600px;margin:auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));min-height:100dvh;display:flex;flex-direction:column;gap:14px}
+h1,h2,.b,button,.code,.num{font-family:Oswald,"Arial Narrow",sans-serif;font-weight:700;line-height:1.12;margin:0}
+h1{font-size:clamp(34px,9.5vw,50px)}h2{font-size:27px}p{margin:0}.mut{color:var(--mut)}.c{text-align:center}
+button{font-weight:500;font-size:20px;min-height:54px;padding:11px 20px;border:0;border-radius:10px;background:var(--gold);color:var(--dk);cursor:pointer;touch-action:manipulation;box-shadow:0 4px 0 #86692a}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #86692a}
+button.q{background:var(--pan);color:var(--ink);box-shadow:inset 0 0 0 1px #544a36}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}
+input,textarea{width:100%;font:18px/1.4 "Golos Text",sans-serif;padding:13px 14px;border-radius:10px;border:1px solid #7a6c4c;background:#080704;color:var(--ink)}
+textarea{min-height:96px;resize:none}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:15px;color:var(--mut)}
+.top b{font-family:Oswald,sans-serif;color:var(--gold);font-size:18px}
+.bar{height:8px;border-radius:4px;background:#332b1d;overflow:hidden}.bar i{display:block;height:100%;width:100%;background:var(--gold);transform-origin:left}.bar.hot i{background:#ef5a45}
+.card{background:var(--iv);color:var(--dk);border-radius:12px;padding:22px 18px;text-align:center}
+.card .b{font-size:clamp(24px,6.6vw,34px);overflow-wrap:anywhere}.card small{display:block;font-size:15px;color:#6b5c3e;margin-bottom:8px}
+.red{background:var(--red);color:#fff;border-radius:12px;padding:16px 18px;text-align:center}
+.av{display:block;width:100%;height:auto}
+.crew{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:10px}
+.pp{text-align:center;font-size:15px;position:relative;overflow-wrap:anywhere}.pp.off{opacity:.38}.pp .av{max-width:84px;margin:auto}
+.pp.ok::after{content:"";position:absolute;right:8px;top:4px;width:22px;height:22px;border-radius:50%;background:var(--gold) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='m6 11 4 4 7-8' fill='none' stroke='%2317120a' stroke-width='3'/%3E%3C/svg%3E")}
+.pp button{position:absolute;right:0;top:0;width:40px;min-height:40px;padding:0;font-size:20px;background:none;box-shadow:none;color:var(--mut)}
+.looks{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.looks button{padding:4px;background:var(--pan);box-shadow:none;min-height:0}.looks .on{background:var(--gold)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.seg button{font-size:17px;padding:8px 4px}.seg .on{background:var(--gold);color:var(--dk)}
+.li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--pan);border-radius:10px;padding:8px 14px 8px 8px;overflow-wrap:anywhere;text-align:left;width:100%}
+.li .num{font-size:28px;color:var(--gold)}.li small{color:var(--mut);display:block;font-size:14px}
+button.li{color:var(--ink);font:17px/1.35 "Golos Text",sans-serif;box-shadow:inset 0 0 0 1px #544a36}
+button.op{background:var(--iv);font:600 18px/1.3 "Golos Text",sans-serif;box-shadow:0 4px 0 #a8997a;overflow-wrap:anywhere}
+.sel{background:var(--gold)!important;color:var(--dk)!important;opacity:1!important}.sel small{color:var(--dk)}
+.st{display:grid;gap:10px}.sp{flex:1}
+.code{font-size:52px;letter-spacing:.12em;color:var(--gold);text-align:center}
+.qr{background:#fff;border-radius:12px;padding:10px;width:176px;margin:auto}.qr svg{display:block;width:100%;height:auto}
+.tr{position:relative;height:44px;background:var(--pan);border-radius:8px;overflow:hidden}.tr i{position:absolute;inset:0 auto 0 0;background:#5d4818}.tr div{position:absolute;top:2px;width:36px;transition:left .35s linear}.tr span{position:absolute;right:10px;top:10px;font-size:15px}
+.tap{width:100%;flex:1;min-height:210px;font-size:46px;border-radius:20px;touch-action:none;user-select:none;-webkit-user-select:none}
+.pod{display:grid;grid-template-columns:1fr 1.25fr 1fr;align-items:end;gap:6px;text-align:center}.pod>div>p{background:var(--gold);color:var(--dk);border-radius:8px 8px 0 0;padding:8px 4px;overflow-wrap:anywhere}.pod>div:nth-child(2)>p{min-height:104px;background:#f3d88e}.pod>div:first-child>p{min-height:74px}.pod>div:last-child>p{min-height:58px;background:#b48d42}
+.in{animation:in .35s ease-out both}@keyframes in{from{opacity:0;transform:translateY(16px)}}
+.sway{animation:sw 3s ease-in-out infinite alternate;transform-origin:50% 100%}@keyframes sw{from{transform:rotate(-2deg)}to{transform:rotate(2deg)}}
+#warn{position:sticky;top:0;z-index:7;background:#b23127;color:#fff;text-align:center;padding:10px 16px}
+[hidden]{display:none!important}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));margin:auto;max-width:420px;background:#fff;color:#111;border-radius:10px;padding:14px;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}#toast.on{opacity:1}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:8}
+.tv #app{max-width:1000px;font-size:22px}.tv .qr{width:280px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body><div id="warn" role="status" hidden></div><main id="app"></main><div id="toast" role="status"></div><canvas id="fx" aria-hidden="true"></canvas>
+<script src="qrcode.js"></script><script type="module" src="client.js"></script></body>
+</html>
