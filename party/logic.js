@@ -1,19 +1,26 @@
 /**
  * «Золотой костюм» — игра для компании 3–12 человек, каждый со своего телефона.
- * Раунды: spy (обманщик), joke (смешной ответ), truth (правда о герое), race (гонка).
+ * Раунды: most (кто из нас), quiz (викторина), spy (обманщик), joke (смешной ответ), truth (правда о герое), race (гонка).
  * Время ведёт комната: у фазы есть n (номер) и dur (мс); по истечении приходит {t:"tick"}.
  */
 export const meta = { game: "Золотой костюм", minPlayers: 1, maxPlayers: 24 };
 
 const MAX = 12;
+// 1 — только игры, 2 — игры вперемешку с вопросами, 3 — только вопросы
 const PLANS = {
-  5: ["joke", "spy", "race", "truth", "spy"],
-  8: ["joke", "spy", "truth", "race", "spy", "joke", "truth", "spy"],
-  12: ["joke", "spy", "truth", "race", "spy", "joke", "truth", "spy", "race", "joke", "truth", "spy"],
+  1: ["catch", "snow", "tower", "race", "run", "bomb"],
+  2: ["catch", "most", "snow", "spy", "tower", "joke", "run", "truth", "bomb"],
+  3: ["most", "joke", "spy", "quiz", "truth", "joke", "spy"],
 };
+const PLAY = { catch: 42000, tower: 45000, run: 42000, snow: 42000 };
 
 // [вопрос для всех, вопрос для обманщика]
 const SPY = [
+  ["Что чаще всего спрашивают клиенты в бутике?", "Что чаще всего спрашивает мама по телефону?"],
+  ["Что вы сделаете, если клиент примеряет вещи уже два часа?", "Что вы сделаете, если гости не уходят домой до ночи?"],
+  ["Что должно лежать на кассе всегда?", "Что всегда лежит у вас в кармане?"],
+  ["Какой комплимент сделать клиенту в новом костюме?", "Какой комплимент вы сами любите слышать?"],
+  ["Сколько вещей можно взять в примерочную за раз?", "Сколько вещей вы купили себе в этом году?"],
   ["Сколько минут вы собираетесь утром?", "Сколько минут вы готовы ждать опаздывающего друга?"],
   ["Что вы возьмёте с собой на необитаемый остров?", "Что вы всегда кладёте в чемодан в отпуск?"],
   ["Какая еда спасает в плохой день?", "Какую еду вы готовите лучше всего?"],
@@ -34,6 +41,15 @@ const SPY = [
   ["Сколько раз в день вы пьёте чай?", "Сколько раз в день вы смотрите в зеркало?"],
 ];
 const JOKE = [
+  "Клиент просит скидку. Самый неожиданный ответ продавца?",
+  "Клиент два часа мерил вещи и ушёл. Что подумал манекен?",
+  "О чём по ночам шепчутся костюмы в бутике?",
+  "{A} один в закрытом бутике всю ночь. Чем займётся?",
+  "Самый странный предмет, забытый в примерочной",
+  "Объявление на двери: «Бутик закрыт, потому что …»",
+  "Что говорит {A}, когда касса опять зависла?",
+  "Отзыв на одну звезду от очень странного покупателя",
+  "Клиент: «Мне просто посмотреть». О чём он думает на самом деле?",
   "Манекен ожил ночью. Его первые слова?",
   "Худшая фраза, которую можно сказать клиенту в примерочной",
   "Как называются духи с запахом понедельника?",
@@ -56,6 +72,10 @@ const JOKE = [
   "Какая новая надпись появится на бирке: «Не стирать, а …»",
 ];
 const TRUTH = [
+  "Какой клиент запомнился вам на всю жизнь и чем?",
+  "Ваша самая смешная ошибка на работе?",
+  "Что вы подумали в свой первый рабочий день?",
+  "Какая вещь висит у вас в шкафу и ни разу не надета?",
   "Какая самая глупая покупка в жизни?",
   "Кем вы мечтали стать в десять лет?",
   "Какое прозвище у вас было в школе?",
@@ -73,7 +93,42 @@ const TRUTH = [
   "Какое слово вы говорите чаще всего?",
   "Что вы делаете, когда вас никто не видит?",
 ];
-const TITLES = { fool: "Король обмана", det: "Детектив вечера", laugh: "Главный юморист", lie: "Лучший сказочник", tap: "Самые быстрые пальцы" };
+const MOST = [
+  "Кто продаст зимнюю куртку в июле?",
+  "Кто пишет «уже подъезжаю», лёжа в кровати?",
+  "Кто первым выйдет танцевать сегодня?",
+  "Кто уговорит клиента взять ещё и носки?",
+  "Кто смеётся громче всех?",
+  "Кто дольше всех собирается?",
+  "Кто станет звездой TikTok?",
+  "Кто знает склад с закрытыми глазами?",
+  "Кто уйдёт за кофе и пропадёт на час?",
+  "Кто расплачется над трогательным фильмом?",
+  "Кто выживет один в степи?",
+  "Кто потратит последние деньги на красивую вещь?",
+  "Кто сохранит любую тайну?",
+  "Кто сфотографирует еду, прежде чем есть?",
+  "Кто откроет свой бизнес на Луне?",
+  "Кто не сможет промолчать даже минуту?",
+  "Кто станет президентом?",
+  "Кто сегодня одет лучше всех?",
+];
+// первый вариант — правильный
+const QUIZ = [
+  ["Какую пуговицу пиджака на двух пуговицах не застёгивают?", "Нижнюю", "Верхнюю", "Обе застёгивают", "Ту, что мешает есть"],
+  ["От какого животного получают кашемир?", "От козы", "От верблюда", "От кролика", "От альпаки"],
+  ["В честь какого города назвали деним?", "Ним", "Денвер", "Милан", "Детройт"],
+  ["Чем прославился Рене Лакост до одежды?", "Теннисом", "Футболом", "Боксом", "Кино"],
+  ["Что значит слово trench в названии тренчкота?", "Траншея", "Дождь", "Осень", "Пояс"],
+  ["Какая страна — родина молний YKK?", "Япония", "Германия", "США", "Корея"],
+  ["Меринос — это…", "Порода овец", "Вид хлопка", "Город в Италии", "Способ покраски"],
+  ["Казахский традиционный халат — это…", "Шапан", "Тымақ", "Саукеле", "Кебеже"],
+  ["Из чего делают натуральный шёлк?", "Из кокона шелкопряда", "Из паутины", "Из хлопка", "Из бамбука"],
+  ["Что значат буквы TGS в коллекции ACTUAL?", "The Great Steppe", "The Gold Style", "Total Grey Suit", "Top Goods Store"],
+  ["Чем худи отличается от свитшота?", "Капюшоном", "Длиной рукава", "Только ценой", "Молнией"],
+  ["Смокинг по правилам носят…", "Вечером", "Утром", "В поход", "Только на свадьбу"],
+];
+const TITLES = { bomb: "Сапёр вечера", snow: "Снайпер", catch: "Ловец вещей", tower: "Архитектор", run: "Самые быстрые ноги", star: "Звезда вечера", know: "Знаток стиля", fool: "Король обмана", det: "Детектив вечера", laugh: "Главный юморист", lie: "Лучший сказочник", tap: "Самые быстрые пальцы" };
 const SPARE = ["Душа компании", "Тёмная лошадка", "Мастер интриги", "Железные нервы", "Человек-загадка", "Икона стиля", "Хранитель тайн"];
 
 const GOAL = 100;
@@ -114,7 +169,7 @@ function voters(s) {
 }
 
 export function setup(_players) {
-  return { ph: "lobby", n: 0, dur: 0, players: [], ready: [], len: 5, plan: [], r: -1, rd: null, used: {}, heroes: [], st: {}, seed: 1 };
+  return { ph: "lobby", n: 0, dur: 0, players: [], ready: [], len: 1, plan: [], r: -1, rd: null, used: {}, heroes: [], st: {}, seed: 1 };
 }
 
 function startRound(s) {
@@ -125,6 +180,11 @@ function startRound(s) {
   if (type === "spy") {
     [rd.q, rd.q2] = fresh(s, "spy", SPY);
     rd.spy = who[rand(s, who.length)];
+  } else if (type === "most") rd.q = fresh(s, "most", MOST);
+  else if (type === "quiz") {
+    const [q, ...o] = fresh(s, "quiz", QUIZ);
+    rd.q = q;
+    rd.opts = shuffle(s, o.map((txt, i) => ({ id: "", txt, ok: i === 0 })));
   } else if (type === "joke") {
     rd.q = fresh(s, "joke", JOKE).replace("{A}", s.players[rand(s, s.players.length)].name);
   } else if (type === "truth") {
@@ -210,11 +270,26 @@ function finish(s) {
       }
     }
     if (rd.opts.length) give(rd.hero, 1);
+  } else if (rd.type === "most") {
+    const top = Math.max(0, ...Object.values(cnt));
+    rd.stars = Object.keys(cnt).filter((id) => cnt[id] === top);
+    for (const [id, v] of Object.entries(rd.votes)) if (rd.stars.includes(v)) give(id, 2);
+    for (const id of rd.stars) {
+      give(id, 1);
+      stat(id, "star", cnt[id]);
+    }
+  } else if (rd.type === "quiz") {
+    for (const [id, v] of Object.entries(rd.votes))
+      if (rd.opts[v].ok) {
+        give(id, id === rd.first ? 3 : 2);
+        stat(id, "know", 1);
+      }
   } else {
+    if (rd.type === "bomb") rd.fin = [...(rd.alive || []), ...(rd.outs || []).slice().reverse()];
     const rest = rd.who.filter((id) => !rd.fin.includes(id) && rd.tap[id]).sort((a, b) => rd.tap[b] - rd.tap[a]);
     rd.rank = [...rd.fin, ...rest];
-    [3, 2, 1].forEach((g, i) => rd.rank[i] && give(rd.rank[i], g));
-    for (const id of rd.who) if (rd.tap[id]) stat(id, "tap", rd.tap[id]);
+    rd.rank.forEach((id, i) => give(id, [4, 3, 2][i] || 1));
+    if (rd.rank[0]) stat(rd.rank[0], rd.type === "race" ? "tap" : rd.type, 1);
   }
   for (const p of s.players) p.score += rd.gain[p.id] || 0;
   go(s, "result", 25000);
@@ -238,10 +313,18 @@ function award(s) {
 function advance(s) {
   if (s.ph === "intro") {
     if (s.rd.type === "race") go(s, "race", 15000);
+    else if (PLAY[s.rd.type]) go(s, "play", PLAY[s.rd.type]);
+    else if (s.rd.type === "bomb") {
+      s.rd.alive = [...s.rd.who];
+      s.rd.outs = [];
+      s.rd.bomb = s.rd.who[rand(s, s.rd.who.length)];
+      go(s, "bomb", 240000);
+    }
+    else if (s.rd.type === "most" || s.rd.type === "quiz") go(s, "vote", 30000);
     else go(s, "write", 75000);
   } else if (s.ph === "write") endWrite(s);
   else if (s.ph === "talk") go(s, "vote", 40000);
-  else if (s.ph === "vote" || s.ph === "race") finish(s);
+  else if (["vote", "race", "play", "bomb"].includes(s.ph)) finish(s);
   else if (s.ph === "result") {
     if (s.r >= s.plan.length - 1) award(s);
     else go(s, "score", 10000);
@@ -274,6 +357,7 @@ export function validateAction(s, id, a) {
   if (a.t === "ready") return ["talk", "result", "score"].includes(s.ph) ? OK : no("late");
   if (a.t === "vote") {
     if (s.ph !== "vote" || !voters(s).includes(id) || rd.votes[id] !== undefined) return no("late");
+    if (rd.type === "most") return rd.who.includes(a.v) ? OK : no("Нет такого игрока");
     if (rd.type === "spy") return rd.who.includes(a.v) && a.v !== id ? OK : no("За себя нельзя");
     if (!Number.isInteger(a.v) || !rd.opts[a.v]) return no("Нет такого ответа");
     return rd.opts[a.v].id === id ? no("За себя нельзя") : OK;
@@ -282,6 +366,8 @@ export function validateAction(s, id, a) {
     const was = rd.tap[id] || 0;
     return s.ph === "race" && Number.isInteger(a.c) && a.c > was && a.c <= was + 15 ? OK : no("late");
   }
+  if (a.t === "sc") return s.ph === "play" && rd.type !== "snow" && Number.isInteger(a.c) && a.c >= 0 && a.c <= 999 ? OK : no("late");
+  if (a.t === "hit") return s.ph === "play" && rd.type === "snow" && rd.who.includes(a.id) && (rd.cnt?.[id] || 0) < 160 ? OK : no("late");
   return no("Неизвестное действие");
 }
 
@@ -299,7 +385,7 @@ export function applyAction(state, id, a) {
   } else if (a.t === "len") s.len = Number(a.v);
   else if (a.t === "kick") s.players = s.players.filter((p) => p.id !== a.id);
   else if (a.t === "start") {
-    s.plan = PLANS[s.len];
+    s.plan = PLANS[s.len] || PLANS[1];
     s.r = -1;
     s.st = {};
     s.heroes = [];
@@ -314,10 +400,27 @@ export function applyAction(state, id, a) {
     if (rd.who.every((w) => rd.ans[w])) advance(s);
   } else if (a.t === "vote") {
     rd.votes[id] = a.v;
+    if (rd.type === "quiz" && !rd.first && rd.opts[a.v].ok) rd.first = id;
     if (voters(s).every((w) => rd.votes[w] !== undefined)) advance(s);
   } else if (a.t === "ready") {
     if (!s.ready.includes(id)) s.ready.push(id);
     if (rd.who.every((w) => s.ready.includes(w))) advance(s);
+  } else if (a.t === "sc") rd.tap[id] = a.c;
+  else if (a.t === "hit") {
+    rd.cnt = { ...rd.cnt, [id]: (rd.cnt?.[id] || 0) + 1 };
+    rd.tap[id] = Math.max(0, (rd.tap[id] || 0) + (a.id === id ? -1 : 1));
+    if (a.id !== id) {
+      rd.hits = { ...rd.hits, [a.id]: (rd.hits?.[a.id] || 0) + 1 };
+      rd.by = { ...rd.by, [a.id]: id };
+    }
+  } else if (a.t === "pass") {
+    // pass и boom присылает только сам ведущий, validateAction их не пропускает
+    if (rd.alive.includes(a.to)) rd.bomb = a.to;
+  } else if (a.t === "boom") {
+    rd.outs.push(rd.bomb);
+    rd.alive = rd.alive.filter((w) => w !== rd.bomb);
+    if (rd.alive.length < 2) finish(s);
+    else rd.bomb = rd.alive[rand(s, rd.alive.length)];
   } else if (a.t === "tap") {
     rd.tap[id] = Math.min(GOAL, a.c);
     if (rd.tap[id] === GOAL && !rd.fin.includes(id)) rd.fin.push(id);
@@ -357,8 +460,13 @@ export function viewFor(s, id) {
       v.vote = rd.votes[id] === undefined ? null : rd.votes[id];
       v.can = voters(s).includes(id);
       v.need = voters(s).length;
-      if (rd.type !== "spy") v.opts = rd.opts.map((o) => ({ txt: o.txt, own: o.id === id }));
+      if (rd.type !== "spy" && rd.type !== "most") v.opts = rd.opts.map((o) => ({ txt: o.txt, own: o.id === id }));
     }
+  }
+  if (s.ph === "play") {
+    v.tap = rd.tap;
+    v.hits = rd.hits?.[id] || 0;
+    v.by = rd.by?.[id] || null;
   }
   if (s.ph === "race") {
     v.tap = rd.tap;

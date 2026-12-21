@@ -1,4 +1,5 @@
-import { connect as dial, isHost, makeHost } from "./net.js";
+import { start as arcade } from "./arcade.js?v=3";
+import { connect as dial, isHost, makeHost } from "./net.js?v=3";
 const $ = (q) => document.querySelector(q), app = $("#app");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const U = new URLSearchParams(location.search);
@@ -64,7 +65,9 @@ function toast(m) { $("#toast").textContent = m; $("#toast").classList.add("on")
 
 // ── сеть ──
 let net = null, V = null, end = 0, key = "", linkState = "ok", since = Date.now();
+let stopGame = null, env = null, mySc = 0;
 function onMsg(m) {
+  if (m.type === "arena") { if (V?.n === m.n && env) { env.arena = m; env.onArena?.(m); } return; }
   if (m.type === "error") { if (m.error !== "late") toast(m.error); if (V && V.ph !== "race") { key = ""; render(); } return; }
   if (m.type !== "state" || !m.view) return;
   V = m.view; end = m.left == null || !V.dur ? 0 : Date.now() + m.left; render();
@@ -85,14 +88,22 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 const P = (id) => V.players.find((p) => p.id === id) || { name: "Гость", look: 0, score: 0 };
 const nm = (id) => esc(P(id).name);
 const crew = (ids, done, extra) => `<div class="crew">${ids.map((id) => `<div class="pp ${done?.includes(id) ? "ok" : ""}">${av(P(id).look)}${nm(id)}${extra ? extra(id) : ""}</div>`).join("")}</div>`;
-const NAMES = { spy: "Обманщик", joke: "Смешной ответ", truth: "Правда о герое", race: "Гонка за костюмом" };
+const NAMES = { catch: "Лови вещи", snow: "Снежки", tower: "Башня из коробок", run: "Беги, продавец!", bomb: "Салки с бомбой", most: "Кто из нас", quiz: "Викторина", spy: "Обманщик", joke: "Смешной ответ", truth: "Правда о герое", race: "Гонка за костюмом" };
 const RULE = {
+  catch: "Водите пальцем и ловите одежду. Золотой костюм стоит 5 очков. Бомбы не ловите: минус 3!",
+  snow: "Из сугробов выглядывают ваши коллеги. Кидайте снежки тапом! Попали — у них снег на весь экран. В себя не бейте.",
+  tower: "Тапайте, когда коробка точно над башней. Мимо — лишнее отрежет. Чья башня выше?",
+  run: "Тап — прыжок, второй тап в воздухе — ещё выше. Перепрыгивайте коробки и собирайте монеты.",
+  bomb: "Все на одной арене! У кого бомба, тот догоняет и касается другого. Кто с бомбой на взрыве, тот вылетает.",
+  most: "Выберите того, о ком этот вопрос. Угадайте, за кого проголосует большинство!",
+  quiz: "Вопрос о моде и стиле. Отвечайте верно и быстрее остальных.",
   spy: "Все отвечают на один вопрос. Но одному тайно достался другой! Прочитайте ответы, поспорьте вслух и найдите обманщика.",
   joke: "Ответьте как можно смешнее. Ответы без имён, все голосуют за лучший.",
   truth: "Герой раунда пишет правду о себе, остальные придумывают правдоподобную ложь. Потом все ищут правду.",
   race: "Первый у манекена забирает очки. Жмите на кнопку как можно быстрее!",
 };
-const PAY = { spy: "Нашли обманщика +2. Не поймали его — ему +3", joke: "+1 за каждый голос, лучшему ещё +1", truth: "Угадали правду +2. Поверили вашей лжи — вам +1", race: "+3, +2 и +1 первым трём" };
+const TOP = "Первым трём +4, +3, +2, остальным +1";
+const PAY = { catch: TOP, snow: TOP, tower: TOP, run: TOP, bomb: TOP, most: "Совпали с большинством +2. Избранному +1", quiz: "Верный ответ +2, самому быстрому ещё +1", spy: "Нашли обманщика +2. Не поймали его — ему +3", joke: "+1 за каждый голос, лучшему ещё +1", truth: "Угадали правду +2. Поверили вашей лжи — вам +1", race: TOP };
 const top = () => `<div class="top"><b>${V.last ? "Финальный раунд ×2" : `Раунд ${V.r + 1} из ${V.total}`}</b><span>${V.me ? `${nm(pid)}: ${P(pid).score}` : "Вы смотрите"}</span></div><div class="bar"><i></i></div>`;
 const wait = (t, ids, done) => `<p class="c mut">${t}</p><div id="dyn">${crew(ids, done)}</div>`;
 const readyBtn = (t) => V.in && V.me ? (V.ready.includes(pid) ? `<p class="c mut">Ждём остальных</p>` : `<button data-a="ready">${t}</button>`) + `<p class="c mut" id="dyn">${rd()}</p>` : "";
@@ -101,7 +112,7 @@ const link = () => `${location.origin}${location.pathname}?room=${room}`;
 
 function landing() {
   app.innerHTML = `<div class="c in"><svg viewBox="0 0 360 300" class="av" style="max-width:440px;margin:auto" aria-hidden="true"><path d="M20 300V46q160-62 320 0v254z" fill="#120e08"/><path d="M34 300V56q146-52 292 0v244z" fill="#3b2c10"/><path d="M148 30h64l74 270H74z" fill="#dcb558" opacity=".22"/><path d="M156 30h48l46 270H110z" fill="#f3d88e" opacity=".2"/><ellipse cx="180" cy="284" rx="104" ry="13" fill="#0d0b08"/><ellipse cx="180" cy="278" rx="104" ry="13" fill="#7d6126"/><path d="M174 210h12v66h-12z" fill="#17120a"/><path d="M96 232q-4-100 48-116l36 18 36-18q52 16 48 116l-22 4-4-60-4 78H126l-4-78-4 60z" fill="#e3b94f"/><path d="M216 116q52 16 48 116l-22 4-4-60-4 78h-34q30-60 16-138z" fill="#a67a22" opacity=".6"/><path d="M152 112l28 74 28-74-28 20z" fill="#fff"/><path d="M174 134h12l5 40-11 16-11-16z" fill="#17120a"/><path d="M144 114l-14 32 20 6 30 74-32-112zM216 114l14 32-20 6-30 74 32-112z" fill="#f3d88e" stroke="#a67a22" stroke-width="2"/><circle cx="180" cy="236" r="4" fill="#17120a"/><path d="M166 84h28v30l-14 16-14-16z" fill="#d8c7a4"/><ellipse cx="180" cy="66" rx="27" ry="33" fill="#f4ead4"/><path d="M194 38q24 28 0 57-8 5-14 4 24-28 14-61z" fill="#c9b78f"/><path d="M82 96l5 12 12 4-12 4-5 12-5-12-12-4 12-4zM290 150l4 9 9 3-9 3-4 9-4-9-9-3 9-3z" fill="#fff6d8"/></svg>
-  <h1>Золотой костюм</h1><p class="mut" style="margin-top:8px">Обманывайте, смешите и угадывайте. Костюм достанется одному. От 3 до 12 игроков, каждый со своего телефона.</p></div>
+  <h1>Золотой костюм</h1><p class="mut" style="margin-top:8px">Кидайтесь снежками, передавайте бомбу, стройте башни. Костюм достанется одному. От 3 до 12 игроков, каждый со своего телефона.</p></div>
   <button data-a="new">Создать игру</button><form id="jf" class="st"><input id="code" autocapitalize="characters" autocorrect="off" spellcheck="false" autocomplete="off" maxlength="8" placeholder="Код игры" aria-label="Код игры"><button class="q">Войти по коду</button></form>`;
 }
 const joinForm = () => `<h1>Кто вы?</h1><form id="nf" class="st"><input id="name" maxlength="14" autocomplete="off" placeholder="Ваше имя" aria-label="Ваше имя" value="${esc(store.get("gs:name") || "")}"><p class="mut">Ваш персонаж</p><div class="looks">${COL.map((_, i) => `<button type="button" data-a="look" data-v="${i}" class="${i === look ? "on" : ""}" aria-label="Персонаж ${i + 1}">${av(i)}</button>`).join("")}</div><button>Войти в игру</button></form>${V.players.length ? `<p class="mut">Уже здесь: ${V.players.map((p) => esc(p.name)).join(", ")}</p>` : ""}`;
@@ -111,7 +122,7 @@ function lobby() {
   try { const q = qrcode(0, "M"); q.addData(link()); q.make(); qr = `<div class="qr">${q.createSvgTag({ scalable: true, margin: 0 })}</div>`; } catch {}
   return `${isHost(room) ? `<div class="red"><b>Вы ведёте игру.</b> Не закрывайте эту страницу и не блокируйте телефон</div>` : ""}<p class="c mut">Код игры</p><div class="code">${esc(room)}</div>${qr}<button class="q" data-a="share">Отправить ссылку друзьям</button>
   <h2>Игроки: ${V.players.length}</h2>${crew(V.players.map((p) => p.id), null, (id) => id !== pid && V.me ? `<button data-a="kick" data-v="${esc(id)}" aria-label="Убрать: ${nm(id)}">×</button>` : "")}
-  ${V.me ? `<div class="seg">${[[5, "5 раундов"], [8, "8 раундов"], [12, "12 раундов"]].map(([n, t]) => `<button class="q ${V.len === n ? "on" : ""}" data-a="len" data-v="${n}">${t}</button>`).join("")}</div><button data-a="start" ${V.players.length < 3 ? "disabled" : ""}>${V.players.length < 3 ? "Нужно минимум 3 игрока" : "Все в сборе, начинаем"}</button>` : ""}`;
+  ${V.me ? `<div class="seg">${[[1, "Игры"], [2, "Игры и вопросы"], [3, "Вопросы"]].map(([n, t]) => `<button class="q ${V.len === n ? "on" : ""}" data-a="len" data-v="${n}">${t}</button>`).join("")}</div><button data-a="start" ${V.players.length < 3 ? "disabled" : ""}>${V.players.length < 3 ? "Нужно минимум 3 игрока" : "Все в сборе, начинаем"}</button>` : ""}`;
 }
 const intro = () => `<div class="sp"></div><div class="c st in"><h1>${NAMES[V.type]}</h1><p>${RULE[V.type]}</p><div class="card">${V.hero ? `<div style="width:120px;margin:auto">${av(P(V.hero).look)}</div><small>Герой раунда</small><div class="b">${nm(V.hero)}</div>` : `<div class="b" style="font-size:22px">${PAY[V.type]}</div>`}</div>${V.last ? "<p><b>Последний раунд: все очки умножаются на два</b></p>" : ""}</div><div class="sp"></div>`;
 function write() {
@@ -124,12 +135,23 @@ const spyNote = () => V.spy ? `<div class="red"><b>Обманщик — вы!</b
 const talk = () => `${spyNote()}<div class="card"><small>Настоящий вопрос</small><div class="b">${esc(V.q)}</div></div><div class="st">${V.ans.map((a) => `<div class="li">${av(P(a.id).look)}<span><small>${nm(a.id)}</small>${a.txt ? esc(a.txt) : "<i>промолчал</i>"}</span></div>`).join("")}</div><p class="c">Чей ответ подозрительный? Спорьте вслух!</p>${readyBtn("Мы готовы голосовать")}`;
 function vote() {
   const did = V.vote !== null, off = !V.can || did, need = `<p class="c mut" id="dyn">${vd()}</p>`;
-  const card = `<div class="card"><small>${V.type === "spy" ? "Кто обманщик?" : V.type === "joke" ? "Какой ответ смешнее?" : `Где правда? Герой: ${nm(V.hero)}`}</small><div class="b">${esc(V.q)}</div></div>`;
+  const card = `<div class="card"><small>${V.type === "spy" ? "Кто обманщик?" : V.type === "joke" ? "Какой ответ смешнее?" : V.type === "most" ? "Голосуйте тайно" : V.type === "quiz" ? "Что верно?" : `Где правда? Герой: ${nm(V.hero)}`}</small><div class="b">${esc(V.q)}</div></div>`;
+  if (V.type === "most") return card + `<div class="st">${V.who.map((id) => `<button class="li ${V.vote === id ? "sel" : ""}" data-a="vote" data-s="${esc(id)}" ${off ? "disabled" : ""}>${av(P(id).look)}<span>${nm(id)}${id === pid ? " (вы)" : ""}</span></button>`).join("")}</div>` + need;
   if (V.type === "spy") return spyNote() + card + `<div class="st">${V.ans.filter((a) => a.id !== pid).map((a) => `<button class="li ${V.vote === a.id ? "sel" : ""}" data-a="vote" data-s="${esc(a.id)}" ${off ? "disabled" : ""}>${av(P(a.id).look)}<span><small>${nm(a.id)}</small>${esc(a.txt || "промолчал")}</span></button>`).join("")}</div>` + need;
   return card + `<div class="st">${V.opts.map((o, i) => `<button class="op ${V.vote === i ? "sel" : ""}" data-a="vote" data-v="${i}" ${off || o.own ? "disabled" : ""}>${esc(o.txt)}${o.own && V.hero !== pid ? " (ваш)" : ""}</button>`).join("")}</div>` + (V.hero === pid ? `<p class="c">Сделайте лицо кирпичом: сейчас ищут вашу правду</p>` : "") + need;
 }
 const vd = () => `Проголосовали ${V.done.length} из ${V.need}`;
 let taps = 0;
+const strip = () => [...V.who].sort((a, b) => (V.tap[b] || 0) - (V.tap[a] || 0)).map((id) => `<span class="${id === pid ? "sel" : ""}">${av(P(id).look)}<b>${V.tap[id] || 0}</b></span>`).join("");
+const play = () => `<div class="strip" id="dyn">${strip()}</div>${V.in && V.me ? `<canvas id="cv" aria-label="Игровое поле"></canvas>` : `<p class="c">Идёт игра, болейте за друзей!</p>`}`;
+const bomb = () => `<canvas id="cv" aria-label="Арена"></canvas>`;
+function startGame() {
+  mySc = V.tap?.[pid] || 0;
+  env = { av, look: P(pid).look, id: pid, base: mySc, players: V.players.filter((p) => V.who.includes(p.id)), arena: null, score: (n) => (mySc = n), hit: (id) => act({ t: "hit", id }), pos: (x, y) => net?.send({ type: "pos", x, y }), beep: (f, d, t) => beep(f, d, t, t ? 0.06 : 0.12), buzz: (n) => { try { navigator.vibrate?.(n); } catch {} } };
+  env.wasHits = V.hits || 0;
+  stopGame = arcade(V.type, $("#cv"), env);
+}
+setInterval(() => { if (V?.ph === "play" && V.type !== "snow" && env && mySc !== (V.tap[pid] || 0)) act({ t: "sc", c: mySc }); }, 500);
 function race() { return `<div id="dyn" class="st">${tracks()}</div>${V.in ? `<button class="tap" id="tap">Жми!</button>` : ""}`; }
 const tracks = () => V.who.map((id) => { const v = Math.min(100, V.tap[id] || 0); return `<div class="tr" data-t="${esc(id)}"><i style="width:${v}%"></i><div style="left:calc(${v / 100} * (100% - 38px))">${av(P(id).look)}</div><span>${nm(id)}</span></div>`; }).join("");
 const plus = (id) => V.rd.gain[id] ? `+${V.rd.gain[id]}` : "0";
@@ -137,7 +159,12 @@ function result() {
   const r = V.rd, whoV = (v) => Object.keys(r.votes).filter((k) => r.votes[k] === v).map(nm).join(", ");
   let h = "";
   if (r.type === "spy") h = `<div class="c st in"><h1>${r.caught ? "Обманщик пойман!" : "Обманщик всех провёл!"}</h1><div style="width:170px;margin:auto">${av(P(r.spy).look)}</div><h2>${nm(r.spy)}</h2></div><div class="card"><small>Секретный вопрос был</small><div class="b">${esc(r.q2)}</div></div>` + list(r.who.filter((id) => id !== r.spy || r.gain[id]), (id) => id === r.spy ? "Обманщик" : r.votes[id] ? `Голос: ${nm(r.votes[id])}` : "Не голосовал");
-  else if (r.type === "race") h = `<h1 class="c">${r.rank.length ? `Быстрее всех ${nm(r.rank[0])}!` : "Никто не побежал"}</h1>` + list([...r.rank, ...r.who.filter((i) => !r.rank.includes(i))], (id) => `${Math.min(100, r.tap[id] || 0)} из 100`);
+  else if (r.type === "most") h = `<div class="c st in"><p>${esc(r.q)}</p><h1>${r.stars.length ? r.stars.map(nm).join(" и ") : "Никто не проголосовал"}</h1>${r.stars.length ? `<div style="width:170px;margin:auto">${av(P(r.stars[0]).look)}</div>` : ""}</div>` + list(r.who, (id) => r.votes[id] ? `Голос: ${nm(r.votes[id])}` : "Не голосовал");
+  else if (r.type === "quiz") h = `<div class="card in"><small>${esc(r.q)}</small><div class="b">${esc(r.opts.find((o) => o.ok).txt)}</div></div>` + list(r.who, (id) => r.votes[id] === undefined ? "Не ответил" : `${r.opts[r.votes[id]].ok ? "Верно" : "Мимо"}: ${esc(r.opts[r.votes[id]].txt)}${r.first === id ? ". Быстрее всех!" : ""}`);
+  else if (["race", "catch", "snow", "tower", "run", "bomb"].includes(r.type)) {
+    const unit = { race: "из 100", catch: "очков за вещи", snow: "попаданий", tower: "высота башни", run: "метров" }[r.type], w = r.rank[0];
+    h = `<div class="c st in"><h1>${w ? `${NAMES[r.type]}: победа, ${nm(w)}!` : "Никто не играл"}</h1>${w ? `<div class="sway" style="width:150px;margin:auto">${av(P(w).look, true)}</div>` : ""}</div>` + list([...r.rank, ...r.who.filter((i) => !r.rank.includes(i))], (id) => r.type === "bomb" ? (id === w ? "Уцелел" : `Место: ${r.rank.indexOf(id) + 1}`) : `${r.tap[id] || 0} ${unit}`);
+  }
   else {
     h = `<div class="card"><small>${r.type === "truth" ? `Герой: ${nm(r.hero)}` : "Вопрос"}</small><div class="b">${esc(r.q)}</div></div>`;
     if (!r.opts.length) h += r.type === "truth" ? (r.ans[r.hero] ? `<p class="c">Правда: <b>${esc(r.ans[r.hero])}</b><br>Обмануть никто не сумел.</p>` : `<p class="c">Герой промолчал. Правду мы не узнаем!</p>`) : `<p class="c">Ответов не хватило, раунд без победителя.</p>`;
@@ -160,7 +187,8 @@ function render() {
   const form = !V.me && !tv, k = [V.n, V.ph, form, V.me, V.mine, V.vote, V.ready.includes(pid), V.ph === "lobby" ? JSON.stringify([V.players, V.len]) : form ? V.players.length : ""].join("|");
   if (k === key) {
     const d = $("#dyn");
-    if (V.ph === "race" && d) V.who.forEach((id) => { const e = d.querySelector(`[data-t="${CSS.escape(id)}"]`), v = Math.min(100, V.tap[id] || 0); e.children[0].style.width = v + "%"; e.children[1].style.left = `calc(${v / 100} * (100% - 38px))`; });
+    if (V.ph === "play" && d) { d.innerHTML = strip(); if (env && V.hits > env.wasHits) { env.onHit?.(V.by ? P(V.by).name : "", V.hits - env.wasHits); env.wasHits = V.hits; } }
+    else if (V.ph === "race" && d) V.who.forEach((id) => { const e = d.querySelector(`[data-t="${CSS.escape(id)}"]`), v = Math.min(100, V.tap[id] || 0); e.children[0].style.width = v + "%"; e.children[1].style.left = `calc(${v / 100} * (100% - 38px))`; });
     else if (d) V.ph === "write" ? (d.innerHTML = crew(V.who, V.done)) : (d.textContent = V.ph === "vote" ? vd() : rd());
     return;
   }
@@ -168,7 +196,10 @@ function render() {
   key = k;
   if (form) { app.innerHTML = joinForm(); if (nameWas != null) $("#name").value = nameWas; return; }
   if (newPh && V.ph === "race") taps = 0;
-  app.innerHTML = (V.ph === "lobby" || V.ph === "final" ? "" : top()) + { lobby, intro, write, talk, vote, race, result, score, final }[V.ph]();
+  if (stopGame) { stopGame(); stopGame = env = null; }
+  document.body.classList.toggle("play", V.ph === "play" || V.ph === "bomb");
+  app.innerHTML = (V.ph === "lobby" || V.ph === "final" ? "" : top()) + { lobby, intro, write, talk, vote, race, play, bomb, result, score, final }[V.ph]();
+  if ($("#cv")) startGame();
   bar();
   if (!newPh) return;
   scrollTo(0, 0);

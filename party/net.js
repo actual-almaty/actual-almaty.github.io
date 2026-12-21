@@ -3,7 +3,7 @@
  * остальные шлют ему действия и получают только свой вид. Сообщения идут через открытые
  * MQTT-серверы и зашифрованы ключом из кода игры: чужим виден лишь шифр.
  */
-import * as L from "./logic.js";
+import * as L from "./logic.js?v=3";
 
 const local = ["localhost", "127.0.0.1"].includes(location.hostname);
 const HUBS = local ? ["ws://localhost:9001/mqtt"] : ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt"];
@@ -49,7 +49,7 @@ export const makeHost = (room) => {
 };
 
 /** Партия на телефоне ведущего. */
-function engine(room, out, change) {
+function engine(room, out, cast) {
   let g; try { g = JSON.parse(read("gs:host:" + room)); } catch {}
   if (!g?.s) g = { s: L.setup([]), seq: 1, due: 0 };
   // Счёт сообщений должен расти и после перезагрузки страницы.
@@ -58,23 +58,38 @@ function engine(room, out, change) {
   const rnd = () => crypto.getRandomValues(new Uint32Array(1))[0];
   const view = (pid) => out(pid, { type: "state", seq: g.seq, view: L.viewFor(g.s, pid), left: g.due ? Math.max(0, g.due - Date.now()) : null });
   const all = () => { slow = 0; for (const p of peers) view(p); };
+  const calm = () => Date.now() + 300;
   const apply = (pid, a) => {
     const n = g.s.n; g.s = L.applyAction(g.s, pid, { ...a, rnd: rnd() }); g.seq++;
     if (g.s.n !== n) g.due = g.s.dur ? Date.now() + g.s.dur : 0;
     save("gs:host:" + room, JSON.stringify(g));
-    if (a.t === "tap" && g.s.n === n) slow = slow || Date.now() + 300; else all();
+    if (["tap", "sc", "hit"].includes(a.t) && g.s.n === n) slow = slow || calm(); else if (!(["pass", "boom"].includes(a.t) && g.s.n === n)) all();
   };
   setInterval(() => {
     const now = Date.now(), gap = now - last; last = now;
     if (g.due && gap > 3000) { g.due += gap; all(); } // телефон спал: время стояло
     if (g.due && now >= g.due) apply("", { t: "tick" });
     if (slow && now >= slow) all();
+    if (g.s.ph === "bomb") arena(now, gap); else A = null;
   }, 120);
+  // Салки с бомбой: игроки шлют координаты, касания и взрывы считает ведущий.
+  let A = null;
+  function arena(now, gap) {
+    const rd = g.s.rd;
+    if (!A || A.n !== g.s.n) A = { n: g.s.n, pos: {}, free: now + 2500, prev: null, back: 0, boom: 0, len: 0 };
+    if (!A.boom) { A.len = 13000 + (rnd() % 9000); A.boom = now + A.len + 2500; }
+    if (gap > 1500) { A.boom += gap; A.free = now + 800; }
+    const b = A.pos[rd.bomb];
+    if (now >= A.boom) { apply("", { t: "boom" }); A.boom = 0; A.free = now + 2500; A.prev = null; if (g.s.ph !== "bomb") return; }
+    else if (b && now > A.free) for (const id of rd.alive) { const p = A.pos[id]; if (id === rd.bomb || !p || (id === A.prev && now < A.back) || Math.hypot(p[0] - b[0], p[1] - b[1]) > 50) continue; A.prev = rd.bomb; A.back = now + 2200; A.free = now + 900; apply("", { t: "pass", to: id }); break; }
+    const q = g.s.rd; cast({ n: g.s.n, pos: A.pos, bomb: q.bomb, alive: q.alive, heat: A.boom ? Math.max(0, Math.min(1, 1 - (A.boom - now) / A.len)) : 0 });
+  }
   return {
     get seq() { return g.seq; },
     in(pid, m) {
       if (typeof pid !== "string" || !pid || pid.length > 64 || !m) return;
       if (m.type === "join") { if (peers.size > 40 && !peers.has(pid)) return; peers.add(pid); return view(pid); }
+      if (m.type === "pos") { if (A && g.s.rd?.alive?.includes(pid) && Number.isFinite(m.x) && Number.isFinite(m.y)) A.pos[pid] = [Math.max(0, Math.min(360, m.x)), Math.max(0, Math.min(520, m.y))]; return; }
       if (m.type !== "action") return;
       peers.add(pid);
       const v = L.validateAction(g.s, pid, m.action);
@@ -104,9 +119,9 @@ export async function connect(room, pid, onMsg, onLink) {
     let m; try { m = JSON.parse(td.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: data.slice(0, 12) }, key, data.slice(12)))); } catch { return; }
     if (topic === T.up) { if (eng) eng.in(m.pid, m.m); }
     else if (topic === T.me) got(m);
-    else if (topic === T.all) { if (!alive || m.seq > seq) send({ type: "join" }); alive = Date.now(); }
+    else if (topic === T.all) { if (!alive || m.seq > seq) send({ type: "join" }); alive = Date.now(); if (m.arena) onMsg({ type: "arena", ...m.arena }); }
   };
-  if (host) eng = engine(room, (to, m) => (to === pid ? got(m) : post(base + "/d/" + to, m)));
+  if (host) eng = engine(room, (to, m) => (to === pid ? got(m) : post(base + "/d/" + to, m)), (a) => { onMsg({ type: "arena", ...a }); post(T.all, { seq: eng.seq, arena: a }); });
   HUBS.forEach((u) => hubs.push(new Hub(u, host ? [T.up] : [T.me, T.all], incoming, () => (eng ? post(T.all, { seq: eng.seq }) : send({ type: "join" })))));
   if (host) send({ type: "join" });
   setInterval(() => { if (eng) post(T.all, { seq: eng.seq }); }, 2500);
