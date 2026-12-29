@@ -165,7 +165,7 @@ body.ny .snow{mix-blend-mode:normal;filter:drop-shadow(0 0 1px rgba(120,140,170,
 @media (prefers-reduced-motion:reduce){.fx{display:none}}
 </style>
 <script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
-(function(){var V="20261225214500";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+(function(){var V="20261229081515";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
 setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
@@ -325,6 +325,11 @@ function tierFor(pct, tiers){var r=0;for(var i=0;i<tiers.length;i++){if(pct>=tie
 function nextTier(pct, tiers){for(var i=0;i<tiers.length;i++){if(tiers[i][0]>pct && tiers[i][1]>0) return tiers[i];}return null}
 /* испытательный месяц: фиксированный процент с каждой продажи (по слову руководителя) */
 var PROB_FIX={"p-ainur":{"2026-12":{month:"2026-12",rate:1}},"Айнур":{"2026-12":{month:"2026-12",rate:1}}};
+/* часы месяца: отработанные смены по факту + оставшиеся по графику */
+function hrsOf(emp,ym){ return emp.hoursBy&&emp.hoursBy[ym]||null; }
+function oklBaseOf(emp,ym){ if(emp.fixed) return emp.fixed; var h=hrsOf(emp,ym); return Math.round((emp.hourly||0)*(h?h.total:(emp.hours||0))); }
+function hNum(x){ return (Math.round(x*10)/10).toLocaleString("ru-RU"); }
+function oklNote(emp,ym){ if(emp.fixed) return "фиксированный"; var h=hrsOf(emp,ym); if(!h) return emp.hours+" ч × "+emp.hourly+" ₸ по графику"; return hNum(h.total)+" ч × "+emp.hourly+" ₸"+(h.plan?"<br>отработано "+hNum(h.done)+" ч по "+h.to.slice(8)+"."+h.to.slice(5,7)+", ещё "+hNum(h.plan)+" ч по графику":" по факту"); }
 function monthStats(emp, ym, tiers){
   var days=(emp.days||[]).filter(function(d){return d[0].slice(0,7)===ym});
   var sales=0,ret=0,best=null,work=0;days.forEach(function(d){sales+=d[1];ret+=d[2];var g=d[1]+d[2];if(g>0)work++;if(!best||d[1]>best[3])best=[d[0],g,d[2],d[1]]});
@@ -475,7 +480,7 @@ function paydayMonth(emp){
 function paydayCard(emp, tiers){
   var k=paydayMonth(emp); if(!k) return "";
   var st=monthStats(emp,k,tiers); if(!st.plan) return "";
-  var okl=emp.fixed?emp.fixed:emp.hourly*emp.hours; if(emp.okl_override&&emp.okl_override.month===k) okl=emp.okl_override.amount;
+  var okl=oklBaseOf(emp,k); if(emp.okl_override&&emp.okl_override.month===k) okl=emp.okl_override.amount;
   var bonus=st.bonus||0, formal=!!emp.formal, first=String(emp.name||"").split(" ")[0];
   var kz=formal?'Құттықтаймыз, '+esc(first)+'! Бұл — Сіздің адал еңбегіңіздің нәтижесі. Рахмет, жаңа айда да бірге жаңа шыңдарға!':'Құттықтаймыз, '+esc(first)+'! Бұл — сенің адал еңбегіңнің нәтижесі. Рахмет, жаңа айда да бірге жаңа шыңдарға!';
   var ru=formal?'Поздравляем, '+esc(first)+'! Это результат Вашего честного труда. Спасибо — в новом месяце к новым вершинам вместе!':'Поздравляем, '+esc(first)+'! Это результат твоего честного труда. Спасибо — в новом месяце к новым вершинам вместе!';
@@ -533,8 +538,8 @@ function renderMe(){
   h+=summaryCard(st, monthName(S.month));
   if(st.plan){
     h+='<div class="grid2"><div class="card"><div class="kicker">Бонус сейчас</div><div class="mid">'+money(st.bonus)+'</div><div class="small muted"><span class="tier t'+st.rate+'">'+st.rate+'%</span> от итога</div></div>';
-    var okl = emp.fixed ? emp.fixed : emp.hourly*emp.hours, ov = emp.okl_override && emp.okl_override.month===S.month ? emp.okl_override : null, oklBase = okl; if(ov) okl = ov.amount;
-    h+='<div class="card"><div class="kicker">Оклад</div><div class="mid">'+money(okl)+'</div><div class="small muted">'+(ov?'по графику было '+money(oklBase):(emp.fixed?"фиксированный":emp.hours+" ч × "+emp.hourly+" ₸ по графику"))+'</div></div></div>';
+    var okl = oklBaseOf(emp,S.month), ov = emp.okl_override && emp.okl_override.month===S.month ? emp.okl_override : null, oklBase = okl; if(ov) okl = ov.amount;
+    h+='<div class="card"><div class="kicker">Оклад</div><div class="mid">'+money(okl)+'</div><div class="small muted">'+(ov?'по графику было '+money(oklBase):oklNote(emp,S.month))+'</div></div></div>';
     if(ov) h+='<div class="card" style="border-color:var(--gold2);background:#FBF6EC"><div class="kicker" style="color:#8c7550">Сенің еңбегің бағаланды</div><div style="font-family:var(--serif);font-size:15.5px;line-height:1.5;margin-top:6px">'+(emp.formal?'Жақсы жұмысыңыз бен қосымша ауысымдарыңыз үшін окладты графиктен жоғары қойдық: '+money(oklBase)+' орнына '+money(okl)+'. Рахмет, осылай жалғастыра беріңіз!':'Жақсы жұмысың мен қосымша ауысымдарың үшін окладты графиктен жоғары қойдық: '+money(oklBase)+' орнына '+money(okl)+'. Рахмет, осылай жалғастыра бер!')+'</div><div class="small muted" style="margin-top:6px;line-height:1.5">'+(emp.formal?'За хорошую работу и дополнительные смены оклад поставлен выше графика: ':'За хорошую работу и дополнительные смены оклад поставили выше графика: ')+money(okl)+' вместо '+money(oklBase)+'. Спасибо!</div></div>';
     if(S.month===cur && st.forecast!=null){
       var fr=tierFor(st.forecastPct,tiers);
