@@ -165,7 +165,7 @@ body.ny .snow{mix-blend-mode:normal;filter:drop-shadow(0 0 1px rgba(120,140,170,
 @media (prefers-reduced-motion:reduce){.fx{display:none}}
 </style>
 <script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
-(function(){var V="20261229082122";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+(function(){var V="20261229184807";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
 setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
@@ -520,6 +520,22 @@ function scheduleCard(emp){
   h+='<details style="margin-top:8px"><summary class="small" style="cursor:pointer">Вся команда</summary><div style="overflow:auto;margin-top:8px"><table style="width:100%;font-size:12px;border-collapse:collapse"><tr><td></td>'+(sc.people||[]).map(function(p){return '<td style="padding:4px;font-weight:600">'+esc(p.name)+'</td>'}).join("")+'</tr>'+D.map(function(d,i){return '<tr style="border-top:1px solid #eee;'+(i===today?'background:#FBF6EC':'')+'"><td style="padding:4px;font-weight:600">'+d+'</td>'+(sc.people||[]).map(function(p){return '<td style="padding:4px">'+esc(String(p.week[i]).replace(/ \(.*\)/,""))+'</td>'}).join("")+'</tr>'}).join("")+'</table></div>'+(sc.note?'<div class="small muted" style="margin-top:8px;line-height:1.5">'+esc(sc.note)+'</div>':'')+'</details></div>';
   return h;
 }
+/* зарплата сотрудника: оклад по сменам + бонус − штраф, смены по дням */
+function shiftHrs(v){v=String(v||"");if(/выходн/i.test(v))return 0;var m=v.match(/(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})/);return m?Math.max(0,(+m[3]*60+ +m[4])-(+m[1]*60+ +m[2]))/60:/до\s*22/.test(v)?6:0;}
+function salaryCard(emp,st,ym){
+  if(!st.plan) return "";
+  var ov=emp.okl_override&&emp.okl_override.month===ym?emp.okl_override:null, okl=ov?ov.amount:oklBaseOf(emp,ym), bonus=st.bonus||0;
+  var fine=(S.fines||[]).filter(function(f){return (f.emp===emp.emp_id||f.name===emp.name||!(S.boot.me&&S.boot.me.role==="admin"))&&String(f.date).slice(0,7)===ym}).reduce(function(a,f){return a+(+f.amount||0)},0);
+  var li=function(a,b){return '<div class="row" style="padding:6px 0"><span>'+a+'</span><b>'+b+'</b></div>'}, r=String(st.rate||0).replace(".",",");
+  var h='<div class="card"><div class="kicker">Зарплата · '+monthName(ym)+'</div><div class="mid" style="margin-top:6px">'+money(okl+bonus-fine)+'</div><div style="margin-top:8px">'+li("Оклад",money(okl))+li("Бонус "+r+"%",money(bonus))+(fine?li("Штраф","−"+money(fine)):"")+'</div>';
+  var sc=S.boot&&S.boot.schedule&&S.boot.schedule[ym];
+  if(sc&&sc.days&&sc.factTo){
+    var W=["Вс","Пн","Вт","Ср","Чт","Пт","Сб"];
+    h+='<details style="margin-top:8px"><summary class="small" style="cursor:pointer">Мои смены по дням</summary><div style="margin-top:8px">'+Object.keys(sc.days).sort().map(function(d){var v=sc.days[d][emp.emp_id]||"—",n=shiftHrs(v),plan=emp.fixed||d>sc.factTo;
+      return '<div class="row small" style="padding:5px 0;border-top:1px solid #eee"><span><b>'+d.slice(8)+"."+d.slice(5,7)+" "+W[new Date(d+"T12:00:00Z").getUTCDay()]+'</b> <span class="muted">'+esc(v)+(plan&&n?" · по графику":"")+'</span></span><span style="white-space:nowrap">'+(n?hNum(n)+" ч"+(emp.fixed?"":" · "+money(n*(emp.hourly||0))):"")+'</span></div>'}).join("")+'</div></details>';
+  }
+  return h+'<div class="small muted" style="margin-top:8px;line-height:1.5">'+(ym===ymNow()?"На сегодня: оклад за весь месяц, бонус от текущих продаж. Итог будет после закрытия месяца. ":"")+'Выданный аванс здесь не вычтен.</div></div>';
+}
 function renderMe(){
   var b=S.boot, emp=S.previewEmp||b.emp, tiers=b.tiers, cur=ymNow();
   var months=[cur, ymPrev(cur)];
@@ -536,13 +552,14 @@ function renderMe(){
   h+=scheduleCard(emp);
   h+='<div class="chips">'+months.map(function(m){return '<button class="chip '+(m===S.month?"on":"")+'" data-m="'+m+'">'+cap(monthName(m))+'</button>'}).join("")+'</div>';
   h+=summaryCard(st, monthName(S.month));
+  h+=salaryCard(emp,st,S.month);
   if(st.plan){
     h+='<div class="grid2"><div class="card"><div class="kicker">Бонус сейчас</div><div class="mid">'+money(st.bonus)+'</div><div class="small muted"><span class="tier t'+st.rate+'">'+st.rate+'%</span> от итога</div></div>';
     var okl = oklBaseOf(emp,S.month), ov = emp.okl_override && emp.okl_override.month===S.month ? emp.okl_override : null, oklBase = okl; if(ov) okl = ov.amount;
     h+='<div class="card"><div class="kicker">Оклад</div><div class="mid">'+money(okl)+'</div><div class="small muted">'+(ov?'по графику было '+money(oklBase):oklNote(emp,S.month))+'</div></div></div>';
     if(ov) h+='<div class="card" style="border-color:var(--gold2);background:#FBF6EC"><div class="kicker" style="color:#8c7550">Сенің еңбегің бағаланды</div><div style="font-family:var(--serif);font-size:15.5px;line-height:1.5;margin-top:6px">'+(emp.formal?'Жақсы жұмысыңыз бен қосымша ауысымдарыңыз үшін окладты графиктен жоғары қойдық: '+money(oklBase)+' орнына '+money(okl)+'. Рахмет, осылай жалғастыра беріңіз!':'Жақсы жұмысың мен қосымша ауысымдарың үшін окладты графиктен жоғары қойдық: '+money(oklBase)+' орнына '+money(okl)+'. Рахмет, осылай жалғастыра бер!')+'</div><div class="small muted" style="margin-top:6px;line-height:1.5">'+(emp.formal?'За хорошую работу и дополнительные смены оклад поставлен выше графика: ':'За хорошую работу и дополнительные смены оклад поставили выше графика: ')+money(okl)+' вместо '+money(oklBase)+'. Спасибо!</div></div>';
     if(S.month===cur && st.forecast!=null){
-      var fr=tierFor(st.forecastPct,tiers);
+      var fr=st.prob?st.prob.rate:tierFor(st.forecastPct,tiers);
       h+='<div class="card"><div class="kicker">Прогноз на конец месяца</div><div class="row" style="margin-top:6px"><div class="mid">'+money(st.forecast)+'</div><div><b>'+Math.round(st.forecastPct)+'%</b> <span class="tier t'+fr+'">'+fr+'%</span></div></div><div class="small muted" style="margin-top:4px;line-height:1.5">Если продавать в том же темпе, что с 1 числа. Бонус по прогнозу ≈ '+money(Math.max(0,st.forecast)*fr/100)+', вместе с окладом ≈ '+money(Math.max(0,st.forecast)*fr/100+okl)+'.</div></div>';
     }
     h+='<div class="card"><div class="kicker">Шкала бонуса</div><div style="margin-top:8px">'+tiers.map(function(t,i){var nx=tiers[i+1];var lbl=i===0?"до "+nx[0]+"%":nx?t[0]+"–"+(nx[0]-1)+"%":t[0]+"%+";var on=st.rate===t[1]&&st.pct!=null;return '<div class="row" style="padding:6px 0;'+(on?"font-weight:700":"")+'"><span>'+lbl+(on?" · вы здесь":"")+'</span><span><span class="muted small" style="margin-right:8px">от '+short(st.plan*t[0]/100)+'</span><span class="tier t'+t[1]+'">'+t[1]+'%</span></span></div>'}).join("")+'</div></div>';
