@@ -165,7 +165,7 @@ body.ny .snow{mix-blend-mode:normal;filter:drop-shadow(0 0 1px rgba(120,140,170,
 @media (prefers-reduced-motion:reduce){.fx{display:none}}
 </style>
 <script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
-(function(){var V="20261229081515";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+(function(){var V="20261229082122";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
 setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
@@ -499,7 +499,7 @@ function teamCard(st, formal){
   return '<div class="card" style="border-color:var(--gold2)"><div class="kicker">Команда мақсаты · цель команды</div>'
    +'<div class="row" style="margin-top:6px"><div class="mid">'+short(st.storeSum)+' / '+short(g.goal)+'</div><div class="small muted">'+p.toFixed(1)+'%</div></div>'
    +'<div style="height:8px;border-radius:8px;background:#eee7da;margin-top:8px;overflow:hidden"><i style="display:block;height:100%;width:'+p+'%;background:linear-gradient(90deg,#8c7550,#C2A36B)"></i></div>'
-   +'<div class="small" style="margin-top:8px;line-height:1.5">'+(st.teamHit?'🎉 Команда мақсатқа жетті! Бонусыңа +'+String(g.bonus).replace(".",",")+'% қосылды.<br><span class="muted">Цель команды выполнена — к твоему бонусу +'+String(g.bonus).replace(".",",")+'%.</span>':(formal?'Бутик '+short(g.goal)+' жасаса — әрқайсымызға бонусқа +'+String(g.bonus).replace(".",",")+'%. Тағы '+short(left)+' қалды, бірге жетеміз!':'Бутик '+short(g.goal)+' жасаса — әрқайсымызға бонусқа +'+String(g.bonus).replace(".",",")+'%. Тағы '+short(left)+' қалды, бірге жетеміз!')+'<br><span class="muted">Если магазин сделает '+short(g.goal)+', каждому +'+String(g.bonus).replace(".",",")+'% к бонусу. Осталось '+short(left)+' — вместе дотянем!</span>')+'</div></div>';
+   +'<div class="small" style="margin-top:8px;line-height:1.5">'+(!g.bonus?(st.teamHit?'🎉 Команда мақсатқа жетті!<br><span class="muted">Цель команды выполнена!</span>':'Тағы '+short(left)+' қалды, бірге жетеміз!<br><span class="muted">До цели осталось '+short(left)+'.</span>'):st.teamHit?'🎉 Команда мақсатқа жетті! Бонусыңа +'+String(g.bonus).replace(".",",")+'% қосылды.<br><span class="muted">Цель команды выполнена — к твоему бонусу +'+String(g.bonus).replace(".",",")+'%.</span>':(formal?'Бутик '+short(g.goal)+' жасаса — әрқайсымызға бонусқа +'+String(g.bonus).replace(".",",")+'%. Тағы '+short(left)+' қалды, бірге жетеміз!':'Бутик '+short(g.goal)+' жасаса — әрқайсымызға бонусқа +'+String(g.bonus).replace(".",",")+'%. Тағы '+short(left)+' қалды, бірге жетеміз!')+'<br><span class="muted">Если магазин сделает '+short(g.goal)+', каждому +'+String(g.bonus).replace(".",",")+'% к бонусу. Осталось '+short(left)+' — вместе дотянем!</span>')+'</div></div>';
 }
 function scheduleCard(emp){
   var sc=S.boot&&S.boot.schedule&&S.boot.schedule[ymNow()]; if(!sc) return "";
