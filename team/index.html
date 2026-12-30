@@ -165,7 +165,7 @@ body.ny .snow{mix-blend-mode:normal;filter:drop-shadow(0 0 1px rgba(120,140,170,
 @media (prefers-reduced-motion:reduce){.fx{display:none}}
 </style>
 <script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
-(function(){var V="20261231002426";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+(function(){var V="20261231002600";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
 setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
@@ -489,7 +489,8 @@ function paydayCard(emp, tiers){
    +'<div class="li2"><span>Жоспар / План</span><b>'+Math.round(st.pct)+'%</b></div>'
    +'<div class="li2"><span>Бонус '+st.rate+'%</span><b>'+money(bonus)+'</b></div>'
    +'<div class="li2"><span>Оклад</span><b>'+money(okl)+'</b></div>'
-   +'<div class="li2"><span>Барлығы / Итого</span><b class="tot">'+money(bonus+okl)+'</b></div>'
+   +(fineSum(emp,k)?'<div class="li2"><span>Айыппұл / Штраф</span><b>−'+money(fineSum(emp,k))+'</b></div>':'')
+   +'<div class="li2"><span>Барлығы / Итого</span><b class="tot">'+money(bonus+okl-fineSum(emp,k))+'</b></div>'
    +'<div class="kz">'+kz+'</div><div class="ru">'+ru+'</div><div class="small" style="margin-top:8px;color:#9a9286">Итог предварительный: окончательно — после сверки возвратов.</div></div>';
 }
 function teamCard(st, formal){
@@ -529,10 +530,11 @@ function scheduleCard(emp){
 }
 /* зарплата сотрудника: оклад по сменам + бонус − штраф, смены по дням */
 function shiftHrs(v){v=String(v||"");if(/выходн/i.test(v))return 0;var m=v.match(/(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})/);return m?Math.max(0,(+m[3]*60+ +m[4])-(+m[1]*60+ +m[2]))/60:/до\s*22/.test(v)?6:0;}
+function fineSum(emp,ym){ return (S.fines||[]).filter(function(f){return (f.emp===emp.emp_id||f.name===emp.name||!(S.boot.me&&S.boot.me.role==="admin"))&&String(f.date).slice(0,7)===ym}).reduce(function(a,f){return a+(+f.amount||0)},0); }
 function salaryCard(emp,st,ym){
   if(!st.plan) return "";
   var ov=emp.okl_override&&emp.okl_override.month===ym?emp.okl_override:null, okl=ov?ov.amount:oklBaseOf(emp,ym), bonus=st.bonus||0;
-  var fine=(S.fines||[]).filter(function(f){return (f.emp===emp.emp_id||f.name===emp.name||!(S.boot.me&&S.boot.me.role==="admin"))&&String(f.date).slice(0,7)===ym}).reduce(function(a,f){return a+(+f.amount||0)},0);
+  var fine=fineSum(emp,ym);
   var li=function(a,b){return '<div class="row" style="padding:6px 0"><span>'+a+'</span><b>'+b+'</b></div>'}, r=String(st.rate||0).replace(".",",");
   var h='<div class="card"><div class="kicker">Зарплата · '+monthName(ym)+'</div><div class="mid" style="margin-top:6px">'+money(okl+bonus-fine)+'</div><div style="margin-top:8px">'+li("Оклад",money(okl))+li("Бонус "+r+"%",money(bonus))+(fine?li("Штраф","−"+money(fine)):"")+'</div>';
   var sc=S.boot&&S.boot.schedule&&S.boot.schedule[ym];
