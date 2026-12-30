@@ -165,7 +165,7 @@ body.ny .snow{mix-blend-mode:normal;filter:drop-shadow(0 0 1px rgba(120,140,170,
 @media (prefers-reduced-motion:reduce){.fx{display:none}}
 </style>
 <script>/* автообновление: если на сайте новая версия — перезагрузить без кеша */
-(function(){var V="20261231001932";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
+(function(){var V="20261231002426";function chk(){fetch(location.pathname+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/var V="(\d+)"/);if(m&&m[1]!==V){var k="upd_"+m[1];if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,1);location.replace(location.pathname+"?v="+m[1]+location.hash)}}}).catch(function(){})}
 setTimeout(chk,1500);document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")chk()});setInterval(chk,10*60000)})();</script>
 </head>
 <body>
@@ -501,15 +501,22 @@ function teamCard(st, formal){
    +'<div style="height:8px;border-radius:8px;background:#eee7da;margin-top:8px;overflow:hidden"><i style="display:block;height:100%;width:'+p+'%;background:linear-gradient(90deg,#8c7550,#C2A36B)"></i></div>'
    +'<div class="small" style="margin-top:8px;line-height:1.5">'+(!g.bonus?(st.teamHit?'🎉 Команда мақсатқа жетті!<br><span class="muted">Цель команды выполнена!</span>':'Тағы '+short(left)+' қалды, бірге жетеміз!<br><span class="muted">До цели осталось '+short(left)+'.</span>'):st.teamHit?'🎉 Команда мақсатқа жетті! Бонусыңа +'+String(g.bonus).replace(".",",")+'% қосылды.<br><span class="muted">Цель команды выполнена — к твоему бонусу +'+String(g.bonus).replace(".",",")+'%.</span>':(formal?'Бутик '+short(g.goal)+' жасаса — әрқайсымызға бонусқа +'+String(g.bonus).replace(".",",")+'%. Тағы '+short(left)+' қалды, бірге жетеміз!':'Бутик '+short(g.goal)+' жасаса — әрқайсымызға бонусқа +'+String(g.bonus).replace(".",",")+'%. Тағы '+short(left)+' қалды, бірге жетеміз!')+'<br><span class="muted">Если магазин сделает '+short(g.goal)+', каждому +'+String(g.bonus).replace(".",",")+'% к бонусу. Осталось '+short(left)+' — вместе дотянем!</span>')+'</div></div>';
 }
+/* выходные команды (праздничные, отпуск): показываем, пока не закончились */
+function offsHtml(sc){
+  var t=ymdNow(), L=((sc&&sc.offs)||[]).filter(function(o){return o.to>=t}); if(!L.length) return "";
+  var f=function(d){return d.slice(8)+"."+d.slice(5,7)};
+  return '<div style="margin-top:10px;padding-top:8px;border-top:1px solid #eee"><div class="kicker">Выходные в честь Нового года</div>'+L.map(function(o){return '<div class="row small" style="padding:4px 0"><span>'+esc(o.name)+'</span><b>'+f(o.from)+' – '+f(o.to)+'</b></div>'}).join("")+'</div>';
+}
+function ymdNow(){return almatyNow().toISOString().slice(0,10)}
 function scheduleCard(emp){
   var sc=S.boot&&S.boot.schedule&&S.boot.schedule[ymNow()]; if(!sc) return "";
   if(sc.days){
-    var W=["Вс","Пн","Вт","Ср","Чт","Пт","Сб"], now=almatyNow(), keys=[];
-    for(var i=0;i<7;i++){var d=new Date(now.getTime()+i*864e5);var k=d.toISOString().slice(0,10);if(sc.days[k])keys.push(k)}
+    var W=["Вс","Пн","Вт","Ср","Чт","Пт","Сб"], now=almatyNow(), keys=[], dayX=function(k){var m=S.boot.schedule[k.slice(0,7)];return m&&m.days&&m.days[k]||null};
+    for(var i=0;i<7;i++){var d=new Date(now.getTime()+i*864e5);var k=d.toISOString().slice(0,10);if(dayX(k))keys.push(k)}
     var lbl=function(k,i){var d=new Date(k+"T12:00:00Z");return k.slice(8)+"."+k.slice(5,7)+" "+W[d.getUTCDay()]+(i===0?" · бүгін":"")};
-    var role=function(k){var x=sc.days[k],r=[];if(x.open&&x.open.indexOf(emp.name)===0)r.push("открывает");if(x.close&&x.close.indexOf(emp.name)===0)r.push("закрывает");return r.length?" ("+r.join(", ")+")":""};
+    var role=function(k){var x=dayX(k),r=[];var nn=function(z){return String(z||"").toLowerCase().replace(/ұ/g,"у")},me=nn(emp.name);if(nn(x.open).indexOf(me)===0)r.push("открывает");if(nn(x.close).indexOf(me)===0)r.push("закрывает");return r.length?" ("+r.join(", ")+")":""};
     var h='<div class="card"><div class="kicker">График · ближайшие дни</div><div style="margin-top:8px">';
-    h+=keys.map(function(k,i){var v=sc.days[k][emp.emp_id]||"—";var off=/выходн/.test(v);return '<div class="row" style="padding:5px 0;'+(i===0?'font-weight:700;color:var(--ink)':'')+'"><span>'+lbl(k,i)+'</span><span class="'+(off?'muted':'')+'">'+esc(v+(off?"":role(k)))+'</span></div>'}).join("")+'</div>';
+    h+=keys.map(function(k,i){var v=dayX(k)[emp.emp_id]||"—";var off=/выходн/.test(v);return '<div class="row" style="padding:5px 0;'+(i===0?'font-weight:700;color:var(--ink)':'')+'"><span>'+lbl(k,i)+'</span><span class="'+(off?'muted':'')+'">'+esc(v+(off?"":role(k)))+'</span></div>'}).join("")+'</div>'+offsHtml(sc);
     h+='<details style="margin-top:8px"><summary class="small" style="cursor:pointer">Вся команда · весь месяц</summary><div style="overflow:auto;margin-top:8px"><table style="width:100%;font-size:12px;border-collapse:collapse"><tr><td></td>'+(sc.people||[]).map(function(p){return '<td style="padding:4px;font-weight:600">'+esc(p.name)+'</td>'}).join("")+'<td style="padding:4px;font-weight:600">Открывает</td><td style="padding:4px;font-weight:600">Закрывает</td></tr>'+Object.keys(sc.days).sort().map(function(k){var x=sc.days[k],td=k===keys[0];return '<tr style="border-top:1px solid #eee;'+(td?'background:#FBF6EC':'')+'"><td style="padding:4px;font-weight:600;white-space:nowrap">'+lbl(k,1)+'</td>'+(sc.people||[]).map(function(p){var v=x[p.emp_id]||"";return '<td style="padding:4px;'+(/выходн/.test(v)?'color:#aaa':'')+'">'+esc(v)+'</td>'}).join("")+'<td style="padding:4px">'+esc(x.open||"")+'</td><td style="padding:4px">'+esc(x.close||"")+'</td></tr>'}).join("")+'</table></div>'+(sc.note?'<div class="small muted" style="margin-top:8px;line-height:1.5">'+esc(sc.note)+'</div>':'')+'</details></div>';
     return h;
   }
